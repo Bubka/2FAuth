@@ -35,9 +35,7 @@ class SocialiteController extends Controller
             return redirect('/error?err=sso_bad_provider_setup');
         }
 
-        return Settings::get('enableSso')
-            ? Socialite::driver($driver)->redirect()
-            : redirect('/error?err=sso_disabled');
+        return Socialite::driver($driver)->redirect();
     }
 
     /**

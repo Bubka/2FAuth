@@ -74,7 +74,7 @@ class SocialiteControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_redirect_returns_error_when_registrations_are_disabled()
+    public function test_redirect_returns_error_when_sso_is_disabled()
     {
         Settings::set('enableSso', false);
 
@@ -253,11 +253,12 @@ class SocialiteControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_callback_always_registers_first_user_as_admin()
+    public function test_callback_always_registers_first_user_as_admin_even_when_registration_is_disabled()
     {
         DB::table('users')->delete();
+        Settings::set('enableSso', true);
         Settings::set('disableRegistration', true);
-        Settings::set('enableSso', false);
+        Settings::set('keepSsoRegistrationEnabled', false);
 
         Socialite::shouldReceive('driver->user')
             ->andReturn($this->socialiteUser);
@@ -326,6 +327,20 @@ class SocialiteControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_callback_returns_error_when_sso_is_disabled()
+    {
+        Settings::set('enableSso', false);
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($this->socialiteUser);
+
+        $response = $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $response->assertRedirect('/error?err=sso_disabled');
+        $this->assertGuest();
+    }
+
+    #[Test]
     public function test_callback_redirects_to_error_when_sso_provider_reject_auth()
     {
         $newSocialiteUser        = new \Laravel\Socialite\Two\User;
@@ -342,26 +357,7 @@ class SocialiteControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_callback_redirects_to_error_when_registrations_are_closed()
-    {
-        Settings::set('disableRegistration', true);
-        Settings::set('keepSsoRegistrationEnabled', false);
-
-        $newSocialiteUser        = new \Laravel\Socialite\Two\User;
-        $newSocialiteUser->id    = 'rejected_id';
-        $newSocialiteUser->name  = 'jane';
-        $newSocialiteUser->email = 'jane@provider.com';
-
-        Socialite::shouldReceive('driver->user')
-            ->andReturn($newSocialiteUser);
-
-        $response = $this->get('/socialite/callback/github', ['driver' => 'github']);
-
-        $response->assertRedirect('/error?err=sso_no_register');
-    }
-
-    #[Test]
-    public function test_callback_skips_registration_when_all_registrations_are_closed()
+    public function test_callback_skips_registration_and_redirects_to_error_when_registrations_are_closed()
     {
         Settings::set('disableRegistration', true);
         Settings::set('keepSsoRegistrationEnabled', false);
@@ -380,10 +376,11 @@ class SocialiteControllerTest extends FeatureTestCase
             'oauth_id'       => 'rejected_id',
             'oauth_provider' => self::USER_OAUTH_PROVIDER,
         ]);
+        $response->assertRedirect('/error?err=sso_no_register');
     }
 
     #[Test]
-    public function test_callback_registers_new_user_when_sso_registrations_are_enabled()
+    public function test_callback_registers_new_user_when_sso_registrations_only_are_permitted()
     {
         Settings::set('disableRegistration', true);
         Settings::set('keepSsoRegistrationEnabled', true);
