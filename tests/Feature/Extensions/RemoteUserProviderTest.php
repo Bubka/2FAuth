@@ -5,7 +5,9 @@ namespace Tests\Feature\Extensions;
 use App\Extensions\RemoteUserProvider;
 use App\Models\User;
 use App\Services\Auth\ReverseProxyGuard;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\FeatureTestCase;
@@ -115,6 +117,38 @@ class RemoteUserProviderTest extends FeatureTestCase
         $this->assertDatabaseHas('users', [
             'name'  => $inDbName,
             'email' => $inDbEmail,
+        ]);
+    }
+
+    #[Test]
+    public function test_user_is_not_set_from_proxy_headers_when_name_only_differs_by_case()
+    {
+        Config::set('auth.auth_proxy_headers.user', 'HTTP_REMOTE_USER');
+        Config::set('auth.auth_proxy_headers.email', 'HTTP_REMOTE_EMAIL');
+
+        // Simulates the case insensitive collation of MySQL/MariaDB
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('name')->collation('nocase')->change();
+        });
+
+        $dbUser = User::factory()->create([
+            'name'  => self::USER_NAME,
+            'email' => self::USER_EMAIL,
+        ]);
+
+        $this->app['auth']->shouldUse('reverse-proxy-guard');
+
+        $this->json('GET', '/api/v1/groups', [], [
+            'HTTP_REMOTE_USER'  => strtolower(self::USER_NAME),
+            'HTTP_REMOTE_EMAIL' => 'attacker@example.com',
+        ]);
+
+        $this->assertGuest('reverse-proxy-guard');
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('users', [
+            'id'    => $dbUser->id,
+            'name'  => self::USER_NAME,
+            'email' => self::USER_EMAIL,
         ]);
     }
 

@@ -37,6 +37,14 @@ class RemoteUserProvider implements UserProvider
 
         $user = User::where('name', $name)->first();
 
+        // Depending on the DB collation, the name lookup may be case or accent insensitive (MySQL/MariaDB).
+        // A match that differs from the requested name is another identity, not this one.
+        if ($user && $user->name !== $name) {
+            Log::warning(sprintf('Reverse proxy authentication rejected: remote user %s collides with the existing user name %s.', var_export($name, true), var_export($user->name, true)));
+
+            return null;
+        }
+
         // We use the passed email only if it is valid and no account is using it.
         if ($identifier['email']) {
             try {
