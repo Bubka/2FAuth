@@ -4,14 +4,14 @@ namespace Tests\Feature\Notifications;
 
 use App\Models\TwoFAccount;
 use App\Models\User;
-use App\Notifications\TwoFAccountOwnershipTransferredNotification;
+use App\Notifications\TwoFAccountOwnershipTransferredToNotification;
 use Illuminate\Notifications\Messages\MailMessage;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\FeatureTestCase;
 
-#[CoversClass(TwoFAccountOwnershipTransferredNotification::class)]
-class TwoFAccountOwnershipTransferredNotificationTest extends FeatureTestCase
+#[CoversClass(TwoFAccountOwnershipTransferredToNotification::class)]
+class TwoFAccountOwnershipTransferredToNotificationTest extends FeatureTestCase
 {
     #[Test]
     public function test_it_renders_to_email() : void
@@ -23,7 +23,7 @@ class TwoFAccountOwnershipTransferredNotificationTest extends FeatureTestCase
             'account' => 'alice@example.org',
         ]);
 
-        $notification = new TwoFAccountOwnershipTransferredNotification($twofaccount, $previousOwner);
+        $notification = new TwoFAccountOwnershipTransferredToNotification($twofaccount, $previousOwner);
 
         $this->assertInstanceOf(MailMessage::class, $notification->toMail($newOwner));
     }
@@ -38,7 +38,7 @@ class TwoFAccountOwnershipTransferredNotificationTest extends FeatureTestCase
             'account' => 'alice@example.org',
         ]);
 
-        $notification = new TwoFAccountOwnershipTransferredNotification($twofaccount, $previousOwner);
+        $notification = new TwoFAccountOwnershipTransferredToNotification($twofaccount, $previousOwner);
         $mail         = $notification->toMail($newOwner)->render();
 
         $this->assertStringContainsString('Alice', $mail);
@@ -55,7 +55,7 @@ class TwoFAccountOwnershipTransferredNotificationTest extends FeatureTestCase
 
         $this->app['request']->headers->set('Host', 'attacker.example');
 
-        $mail = (new TwoFAccountOwnershipTransferredNotification($twofaccount, $previousOwner))->toMail($newOwner)->render();
+        $mail = (new TwoFAccountOwnershipTransferredToNotification($twofaccount, $previousOwner))->toMail($newOwner)->render();
 
         $this->assertStringNotContainsString('attacker.example', $mail);
         $this->assertStringContainsString('href="' . config('app.url') . '/"', $mail);

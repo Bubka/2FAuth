@@ -27,15 +27,13 @@ class SendTwoFAccountShareRevokedNotification
     public function handle(TwoFAccountShareRevoked $event) : void
     {
         $event->recipients->each(function (User $recipient) use ($event) {
-            if ($recipient->preferences['notifyOnShare'] == true) {
-                try {
-                    $recipient->notify(
-                        (new TwoFAccountShareRevokedNotification($event->twofaccount, $event->actor->name, $event->isScopeAllUsers()))
-                            ->locale($this->userLocale($recipient))
-                    );
-                } catch (\Throwable) {
-                    // Nothing to do here, LogNotificationListener will log error details
-                }
+            try {
+                $recipient->notify(
+                    (new TwoFAccountShareRevokedNotification($event->twofaccount, $event->actor->name, $event->isScopeAllUsers()))
+                        ->locale($this->userLocale($recipient))
+                );
+            } catch (\Throwable) {
+                // Nothing to do here, LogNotificationListener will log error details
             }
         });
     }

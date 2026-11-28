@@ -9,7 +9,7 @@ use App\Notifications\Traits\RendersTwoFAccount;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class TwoFAccountOwnershipTransferredNotification extends Notification
+class TwoFAccountOwnershipTransferredToNotification extends Notification
 {
     use RendersTwoFAccount;
 
@@ -18,7 +18,7 @@ class TwoFAccountOwnershipTransferredNotification extends Notification
     protected User $previousOwner;
 
     /**
-     * TwoFAccountOwnershipTransferredNotification constructor.
+     * TwoFAccountOwnershipTransferredToNotification constructor.
      */
     public function __construct(TwoFAccount $twofaccount, User $previousOwner)
     {
@@ -37,18 +37,18 @@ class TwoFAccountOwnershipTransferredNotification extends Notification
     }
 
     /**
-     * Build the mail representation of the notification.
+     * Build the mail representation of the notification for the new owner of the 2FA account.
      */
     public function toMail(mixed $notifiable) : MailMessage
     {
         return (new MailMessage)
-            ->subject(__('message.notifications.twofaccount_ownership_transferred.subject'))
+            ->subject(__('message.notifications.twofaccount_ownership_transferred_to.subject'))
             ->greeting(__('message.notifications.hello_user', ['username' => $notifiable->name]))
-            ->line(__('message.notifications.twofaccount_ownership_transferred.resume', [
+            ->line(__('message.notifications.twofaccount_ownership_transferred_to.resume', [
                 'actor'       => $this->previousOwner->name,
                 'twofaccount' => $this->twoFAccountLabel(),
             ]))
-            ->line(__('message.notifications.twofaccount_ownership_transferred.check_shares'))
+            ->line(__('message.notifications.twofaccount_ownership_transferred_to.check_shares'))
             ->action(__('link.go_to_2fauth_host'), Helpers::appUrl());
     }
 }
