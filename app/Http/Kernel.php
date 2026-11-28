@@ -12,6 +12,7 @@ use App\Http\Middleware\KickOutInactiveUser;
 use App\Http\Middleware\LogUserLastSeen;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
+use App\Http\Middleware\RejectCrossOriginProxyRequests;
 use App\Http\Middleware\RejectIfAllUsersSharingScopeDisabled;
 use App\Http\Middleware\RejectIfAuthenticated;
 use App\Http\Middleware\RejectIfDemoMode;
@@ -87,6 +88,7 @@ class Kernel extends HttpKernel
         ],
 
         'api.v1' => [
+            RejectCrossOriginProxyRequests::class,
             ThrottleRequests::class . ':api',
             SubstituteBindings::class,
             KickOutInactiveUser::class,
