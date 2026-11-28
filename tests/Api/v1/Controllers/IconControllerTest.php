@@ -8,7 +8,6 @@ use App\Facades\IconStore;
 use App\Models\TwoFAccount;
 use App\Models\User;
 use App\Services\LogoLib\LogoLibManager;
-use Illuminate\Http\Testing\FileFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -40,14 +39,6 @@ class IconControllerTest extends FeatureTestCase
         Storage::fake('temp');
 
         Http::preventStrayRequests();
-        $validImage = (new FileFactory)->image('file.png', 10, 10);
-        $validImageRequestBody = stream_get_contents($validImage->tempFile, -1, 0);
-        
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => Http::response($validImageRequestBody, 200),
-        ]);
-
-        config(['2fauth.config.blockOtpauthImagelinkFetching' => false]);
 
         $this->user = User::factory()->create();
     }

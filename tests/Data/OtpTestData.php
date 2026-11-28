@@ -34,14 +34,6 @@ class OtpTestData
 
     const COUNTER_CUSTOM = 5;
 
-    const EXTERNAL_IMAGE_URL_DECODED = 'https://demo.2fauth.app/favicon.png';
-
-    const EXTERNAL_IMAGE_URL_ENCODED = 'https%3A%2F%2Fdemo.2fauth.app%2Ffavicon.png';
-
-    const EXTERNAL_INFECTED_IMAGE_URL_DECODED = 'https://image.com/infected.svg';
-
-    const EXTERNAL_INFECTED_IMAGE_URL_ENCODED = 'https%3A%2F%2Fimage.com%2Finfected.svg';
-
     const ICON_NAME = 'test';
 
     const ICON_PNG = self::ICON_NAME . '.png';
@@ -78,6 +70,8 @@ class OtpTestData
 
     const TOTP_FULL_CUSTOM_URI_NO_IMG = 'otpauth://totp/' . self::SERVICE . ':' . self::ACCOUNT . '?secret=' . self::SECRET . '&issuer=' . self::SERVICE . '&digits=' . self::DIGITS_CUSTOM . '&period=' . self::PERIOD_CUSTOM . '&algorithm=' . self::ALGORITHM_CUSTOM;
 
+    const TOTP_FULL_CUSTOM_URI = self::TOTP_FULL_CUSTOM_URI_NO_IMG;
+
     const MICROSOFT = 'Microsoft';
 
     const ORGANIZATION = 'MyOrganization';
@@ -86,23 +80,13 @@ class OtpTestData
     
     const TOTP_MICROSOFT_CORPORATE_URI_INCLUDING_SHARP = 'otpauth://totp/' . self::ORGANIZATION . ':' . self::ACCOUNT_WITH_SHARP . '?secret=' . self::SECRET . '&issuer=' . self::MICROSOFT;
 
-    const TOTP_FULL_CUSTOM_URI = self::TOTP_FULL_CUSTOM_URI_NO_IMG . '&image=' . self::EXTERNAL_IMAGE_URL_ENCODED;
-
     const HOTP_FULL_CUSTOM_URI_NO_IMG = 'otpauth://hotp/' . self::SERVICE . ':' . self::ACCOUNT . '?secret=' . self::SECRET . '&issuer=' . self::SERVICE . '&digits=' . self::DIGITS_CUSTOM . '&counter=' . self::COUNTER_CUSTOM . '&algorithm=' . self::ALGORITHM_CUSTOM;
 
-    const HOTP_FULL_CUSTOM_URI = self::HOTP_FULL_CUSTOM_URI_NO_IMG . '&image=' . self::EXTERNAL_IMAGE_URL_ENCODED;
+    const HOTP_FULL_CUSTOM_URI = self::HOTP_FULL_CUSTOM_URI_NO_IMG;
 
     const TOTP_SHORT_URI = 'otpauth://totp/' . self::ACCOUNT . '?secret=' . self::SECRET;
 
     const HOTP_SHORT_URI = 'otpauth://hotp/' . self::ACCOUNT . '?secret=' . self::SECRET;
-
-    const UNREACHABLE_IMAGE_URL = 'https%3A%2F%2Fwww.example.com%2Fimage.png';
-
-    const UNREACHABLE_IMAGE_URL_DECODED = 'https://www.example.com/image.png';
-
-    const TOTP_URI_WITH_UNREACHABLE_IMAGE = 'otpauth://totp/service:account?secret=A4GRFHVVRBGY7UIW&image=' . self::UNREACHABLE_IMAGE_URL;
-
-    const TOTP_URI_WITH_INFECTED_SVG_IMAGE = 'otpauth://totp/service:account?secret=A4GRFHVVRBGY7UIW&image=' . self::EXTERNAL_INFECTED_IMAGE_URL_ENCODED;
 
     const INVALID_OTPAUTH_URI = 'otpauth://Xotp/' . self::ACCOUNT . '?secret=' . self::SECRET;
 

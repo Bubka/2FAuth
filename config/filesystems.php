@@ -64,12 +64,6 @@ return [
             'throw' => false,
         ],
 
-        'imagesLink' => [
-            'driver' => 'local',
-            'root' => storage_path('app/imagesLink'),
-            'throw' => false,
-        ],
-
         'iconPacks' => [
             'driver' => 'local',
             'root' => storage_path('app/iconPacks'),

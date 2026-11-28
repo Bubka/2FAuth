@@ -44,7 +44,6 @@ class LogoLibsTest extends FeatureTestCase
         Storage::fake('icons');
         Storage::fake('iconPacks');
         Storage::fake('logos');
-        Storage::fake('imagesLink');
     }
 
     #[Test]

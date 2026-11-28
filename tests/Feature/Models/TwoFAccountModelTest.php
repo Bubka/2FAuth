@@ -8,13 +8,11 @@ use App\Models\TwoFAccount;
 use App\Models\TwoFAccountShare;
 use App\Models\User;
 use App\Services\LogoLib\TfaLogoLib;
-use Illuminate\Http\Testing\FileFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use Tests\Data\HttpRequestTestData;
 use Tests\Data\OtpTestData;
 use Tests\FeatureTestCase;
 
@@ -38,12 +36,10 @@ class TwoFAccountModelTest extends FeatureTestCase
     {
         parent::setUp();
 
-        Storage::fake('imagesLink');
         Storage::fake('icons');
         Storage::fake('temp');
 
         Http::preventStrayRequests();
-        config(['2fauth.config.blockOtpauthImagelinkFetching' => false]);
 
         /** @var \Illuminate\Contracts\Auth\Authenticatable $user */
         $this->user = User::factory()->create();
@@ -187,13 +183,6 @@ class TwoFAccountModelTest extends FeatureTestCase
     #[Test]
     public function test_fill_with_custom_totp_uri_returns_correct_value()
     {
-        $file = (new FileFactory)->image('file.png', 10, 10);
-        $fileRequestBody = stream_get_contents($file->tempFile, -1, 0);
-
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => Http::response($fileRequestBody, 200),
-        ]);
-
         $twofaccount = new TwoFAccount;
         $twofaccount->fillWithURI(OtpTestData::TOTP_FULL_CUSTOM_URI);
 
@@ -206,10 +195,17 @@ class TwoFAccountModelTest extends FeatureTestCase
         $this->assertEquals(OtpTestData::PERIOD_CUSTOM, $twofaccount->period);
         $this->assertEquals(null, $twofaccount->counter);
         $this->assertEquals(OtpTestData::ALGORITHM_CUSTOM, $twofaccount->algorithm);
-        $this->assertNotNull($twofaccount->icon);
+        $this->assertNull($twofaccount->icon);
+    }
 
-        Storage::disk('icons')->assertExists($twofaccount->icon);
-        Storage::disk('imagesLink')->assertMissing($twofaccount->icon);
+    #[Test]
+    public function test_fill_with_uri_containing_image_parameter_fetches_nothing()
+    {
+        $twofaccount = new TwoFAccount;
+        $twofaccount->fillWithURI(OtpTestData::TOTP_FULL_CUSTOM_URI . '&image=https://example.com/icon.png');
+
+        Http::assertNothingSent();
+        $this->assertNull($twofaccount->icon);
     }
 
     #[Test]
@@ -267,13 +263,6 @@ class TwoFAccountModelTest extends FeatureTestCase
     #[Test]
     public function test_fill_with_custom_hotp_uri_returns_correct_value()
     {
-        $file = (new FileFactory)->image('file.png', 10, 10);
-        $fileRequestBody = stream_get_contents($file->tempFile, -1, 0);
-
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => Http::response($fileRequestBody, 200),
-        ]);
-
         $twofaccount = new TwoFAccount;
         $twofaccount->fillWithURI(OtpTestData::HOTP_FULL_CUSTOM_URI);
 
@@ -286,10 +275,7 @@ class TwoFAccountModelTest extends FeatureTestCase
         $this->assertEquals(null, $twofaccount->period);
         $this->assertEquals(OtpTestData::COUNTER_CUSTOM, $twofaccount->counter);
         $this->assertEquals(OtpTestData::ALGORITHM_CUSTOM, $twofaccount->algorithm);
-        $this->assertNotNull($twofaccount->icon);
-
-        Storage::disk('icons')->assertExists($twofaccount->icon);
-        Storage::disk('imagesLink')->assertMissing($twofaccount->icon);
+        $this->assertNull($twofaccount->icon);
     }
 
     #[Test]
@@ -567,10 +553,6 @@ class TwoFAccountModelTest extends FeatureTestCase
     #[Test]
     public function test_getotp_for_totp_returns_the_same_password()
     {
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => Http::response(HttpRequestTestData::ICON_PNG, 200),
-        ]);
-
         $twofaccount = new TwoFAccount;
 
         $otp_from_model = $this->customTotpTwofaccount->getOTP();
@@ -591,10 +573,6 @@ class TwoFAccountModelTest extends FeatureTestCase
     #[Test]
     public function test_getotp_for_hotp_returns_the_same_password()
     {
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => Http::response(HttpRequestTestData::ICON_PNG, 200),
-        ]);
-
         $twofaccount = new TwoFAccount;
 
         $otp_from_model = $this->customHotpTwofaccount->getOTP();
@@ -678,31 +656,6 @@ class TwoFAccountModelTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_fill_succeed_when_image_fetching_fails()
-    {
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => new \Exception,
-        ]);
-
-        $twofaccount = new TwoFAccount;
-        $twofaccount->fillWithURI(OtpTestData::TOTP_FULL_CUSTOM_URI);
-
-        Storage::disk('icons')->assertDirectoryEmpty('/');
-        Storage::disk('imagesLink')->assertDirectoryEmpty('/');
-    }
-
-    #[Test]
-    public function test_fillwithuri_uses_icons_facade_to_get_the_icon()
-    {
-        Icons::shouldReceive('buildFromRemoteImage')
-            ->once()
-            ->andReturn('file.png');
-
-        $twofaccount = new TwoFAccount;
-        $twofaccount->fillWithURI(OtpTestData::TOTP_FULL_CUSTOM_URI);
-    }
-
-    #[Test]
     public function test_saving_totp_without_period_set_default_one()
     {
         $twofaccount           = new TwoFAccount;
@@ -775,10 +728,6 @@ class TwoFAccountModelTest extends FeatureTestCase
     #[Test]
     public function test_scope_orphans_retreives_accounts_without_owner()
     {
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => Http::response(HttpRequestTestData::ICON_PNG, 200),
-        ]);
-
         $orphan = new TwoFAccount;
         $orphan->fillWithURI(OtpTestData::HOTP_FULL_CUSTOM_URI);
         $orphan->save();

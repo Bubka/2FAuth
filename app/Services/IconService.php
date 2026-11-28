@@ -10,7 +10,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -18,8 +17,6 @@ use Psr\Http\Message\StreamInterface;
 
 class IconService
 {
-    use Traits\ValidatesUrls;
-
     /**
      * The file extensions supported for icons, without the dot.
      */
@@ -62,112 +59,6 @@ class IconService
         }
 
         return null;
-    }
-
-    /**
-     * Build an icon by fetching an image file on the internet
-     */
-    public function buildFromRemoteImage(string $url) : ?string
-    {
-        $logMsg = sprintf('ImageLink "%s": Requests to this address are not allowed, download aborted', $url);
-
-        if (config('2fauth.config.blockOtpauthImagelinkFetching')) {
-            Log::notice($logMsg);
-
-            return null;
-        }
-
-        $remoteTarget = $this->getPublicRemoteTarget($url);
-
-        if ($remoteTarget === null) {
-            Log::notice($logMsg);
-
-            return null;
-        }
-
-        return $this->storeRemoteImage($remoteTarget);
-    }
-
-    /**
-     * Fetch and store an external image file
-     */
-    protected function storeRemoteImage(array $remoteTarget) : ?string
-    {
-        $url = $remoteTarget['url'];
-
-        try {
-            $path_parts = pathinfo(parse_url($url, PHP_URL_PATH) ?: '');
-            $extension  = $path_parts['extension'] ?? null;
-
-            if (! self::IsSupportedFileExtension($extension)) {
-                Log::info(sprintf('Unsupported imageLink file extension at "%s", download aborted', $url));
-
-                return null;
-            }
-
-            $filename = Helpers::getRandomFilename($extension);
-            $options  = [
-                'proxy'           => config('2fauth.config.outgoingProxy'),
-                'allow_redirects' => false,
-                'connect_timeout' => 5,
-                'timeout'         => 10,
-            ];
-            $curlResolveEntries = $remoteTarget['curlResolveEntries'] ?? [];
-
-            if (is_array($curlResolveEntries) && $curlResolveEntries !== []) {
-                if (! $this->supportsCurlResolve()) {
-                    Log::error(sprintf('Cannot fetch imageLink at "%s": DNS pinning is unavailable (CURLOPT_RESOLVE not exposed)', $url));
-
-                    return null;
-                }
-
-                $options['curl'] = [
-                    CURLOPT_RESOLVE => $curlResolveEntries,
-                ];
-            }
-
-            try {
-                $response = Http::withOptions($options)->retry(3, 100)->get($url);
-
-                if ($response->successful()) {
-                    Storage::disk('imagesLink')->put($filename, $response->body());
-                }
-            } catch (\Exception $exception) {
-                Log::error(sprintf('Cannot fetch imageLink at "%s"', $url));
-
-                return null;
-            }
-
-            $imagesLinkResource = Storage::disk('imagesLink')->get($filename);
-
-            if ($imagesLinkResource && self::isValidImageResource($filename, $imagesLinkResource)) {
-                // Should be a valid image, we move it to the icons disk
-                if (IconStore::store($filename, $imagesLinkResource)) {
-                    Storage::disk('imagesLink')->delete($filename);
-                }
-
-                Log::info(sprintf('Icon file "%s" stored', $filename));
-            } else {
-                Storage::disk('imagesLink')->delete($filename);
-                throw new \Exception('Unsupported mimeType or missing image on storage');
-            }
-
-            if (IconStore::exists($filename)) {
-                return $filename;
-            }
-        }
-        // @codeCoverageIgnoreStart
-        catch (\Throwable $ex) {
-            Log::error(sprintf('Icon storage failed: %s', $ex->getMessage()));
-        }
-        // @codeCoverageIgnoreEnd
-
-        return null;
-    }
-
-    protected function supportsCurlResolve() : bool
-    {
-        return defined('CURLOPT_RESOLVE');
     }
 
     /**
@@ -248,14 +139,6 @@ class IconService
         ];
 
         return in_array(Str::lower($mimeType), $acceptedMimeTypes, true);
-    }
-
-    /**
-     * Check if the given file extension is a supported extension for an image file
-     */
-    private static function IsSupportedFileExtension(string $fileExtension) : bool
-    {
-        return in_array(Str::lower($fileExtension), self::SUPPORTED_FILE_EXTENSIONS, true);
     }
 
     /**

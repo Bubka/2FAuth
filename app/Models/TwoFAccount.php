@@ -634,10 +634,6 @@ class TwoFAccount extends Model
         if ($isSteamTotp || strtolower($this->service) === 'steam') {
             $this->enforceAsSteam();
         }
-        if ($this->generator->hasParameter('image')) {
-            $this->icon = Icons::buildFromRemoteImage($this->generator->getParameter('image'));
-        }
-
         if (! $this->icon && ! $skipIconFetching && Auth::user()?->preferences['getOfficialIcons']) {
             $this->icon = Icons::buildFromOfficialLogo($this->service);
         }

@@ -7,12 +7,10 @@ use App\Facades\LogoLib;
 use App\Services\IconService;
 use App\Services\LogoLib\TfaLogoLib;
 use Illuminate\Foundation\Testing\WithoutMiddleware;
-use Illuminate\Http\Testing\FileFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Data\CommonDataProvider;
 use Tests\Data\HttpRequestTestData;
@@ -37,7 +35,6 @@ class IconServiceTest extends FeatureTestCase
         Storage::fake('icons');
         Storage::fake('iconPacks');
         Storage::fake('logos');
-        Storage::fake('imagesLink');
 
         Http::preventStrayRequests();
         Http::fake([
@@ -46,15 +43,6 @@ class IconServiceTest extends FeatureTestCase
             CommonDataProvider::DASHBOARDICONS_URL => Http::response(HttpRequestTestData::SVG_LOGO_BODY, 200),
             TfaLogoLib::TFA_JSON_URL               => Http::response(HttpRequestTestData::TFA_JSON_BODY, 200),
         ]);
-
-        $validImage = (new FileFactory)->image('file.png', 10, 10);
-        $validImageRequestBody = stream_get_contents($validImage->tempFile, -1, 0);
-        
-        Http::fake([
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED => Http::response($validImageRequestBody, 200),
-        ]);
-
-        config(['2fauth.config.blockOtpauthImagelinkFetching' => false]);
     }
 
     #[Test]
@@ -146,195 +134,6 @@ class IconServiceTest extends FeatureTestCase
                 'jpeg',
             ],
         ];
-    }
-
-    #[Test]
-    #[DataProviderExternal(IconStoreServiceTest::class, 'supportedMimeTypesProvider')]
-    public function test_build_from_remote_image_stores_icon_and_returns_name(string $name, string $base64content, string $mimetype)
-    {
-        $imageUrl = 'https://www.2fauth.app/' . $name;
-        $resource = base64_decode($base64content);
-
-        Http::preventStrayRequests();
-        Http::fake([
-            $imageUrl => Http::response($resource, 200),
-        ]);
-
-        $this->iconService = $this->app->make(IconService::class);
-        $iconName          = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        Storage::disk('icons')->assertExists($iconName);
-        Storage::disk('imagesLink')->assertMissing($iconName);
-        $this->assertEquals($resource, Storage::disk('icons')->get($iconName));
-    }
-
-    #[Test]
-    public function test_build_from_remote_image_pins_dns_resolution_with_curl_resolve() : void
-    {
-        $imageUrl = 'https://example.com/icon.png';
-
-        $iconService = new class extends IconService
-        {
-            public ?array $capturedRemoteTarget = null;
-
-            protected function getDnsRecords(string $host) : array
-            {
-                return [
-                    ['ip' => '1.1.1.1'],
-                ];
-            }
-
-            protected function storeRemoteImage(array $remoteTarget) : ?string
-            {
-                $this->capturedRemoteTarget = $remoteTarget;
-
-                return 'pinned.png';
-            }
-        };
-
-        $this->iconService = $iconService;
-
-        $iconName = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertSame('pinned.png', $iconName);
-        $this->assertNotNull($iconService->capturedRemoteTarget);
-        $this->assertSame('example.com', $iconService->capturedRemoteTarget['host']);
-        $this->assertSame(443, $iconService->capturedRemoteTarget['port']);
-        $this->assertSame(['example.com:443:1.1.1.1'], $iconService->capturedRemoteTarget['curlResolveEntries']);
-    }
-
-    #[Test]
-    public function test_build_from_remote_image_fails_closed_when_dns_pinning_is_unavailable() : void
-    {
-        $imageUrl = 'https://example.com/icon.png';
-
-        $this->iconService = new class extends IconService
-        {
-            protected function getDnsRecords(string $host) : array
-            {
-                return [
-                    ['ip' => '1.1.1.1'],
-                ];
-            }
-
-            protected function supportsCurlResolve() : bool
-            {
-                return false;
-            }
-        };
-
-        $iconName = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertNull($iconName);
-    }
-
-    #[Test]
-    #[DataProvider('buildFromRemoteImageInvalidUrlProvider')]
-    public function test_build_from_remote_image_returns_null_when_url_is_invalid(string $url)
-    {
-        $imageUrl = $url;
-
-        $this->iconService = $this->app->make(IconService::class);
-        $iconName          = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertNull($iconName);
-    }
-
-    /**
-     * Provide invalid urls for buildFromRemoteImage test
-     */
-    public static function buildFromRemoteImageInvalidUrlProvider()
-    {
-        return [
-            'NOT_AN_URL' => [
-                'not_a_valid_url'
-            ],
-            'FTP' => [
-                'ftp://example.com/file.txt',
-            ],
-            'NO_SCHEME' => [
-                'example.com/file.txt',
-            ],
-            'BRACKET' => [
-                'http://example.com/file[/].html',
-            ],
-        ];
-    }
-
-    #[Test]
-    public function test_build_from_remote_image_returns_null_when_fetching_is_disabled()
-    {
-        Http::preventStrayRequests();
-        config(['2fauth.config.blockOtpauthImagelinkFetching' => true]);
-
-        $imageUrl          = 'https://www.notfaked.url/icon.png';
-        $this->iconService = $this->app->make(IconService::class);
-        $iconName          = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertNull($iconName);
-        
-        config(['2fauth.config.blockOtpauthImagelinkFetching' => false]);
-    }
-
-    #[Test]
-    public function test_build_from_remote_image_returns_null_when_remote_img_is_unreachable()
-    {
-        Http::fake([
-            'example.com/*' => Http::response(null, 400),
-        ]);
-
-        $imageUrl = 'https://www.example.com/image.png';
-
-        $this->iconService = $this->app->make(IconService::class);
-        $iconName          = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertNull($iconName);
-    }
-
-    #[Test]
-    public function test_build_from_remote_image_returns_null_when_remote_img_is_not_supported()
-    {
-        $imageUrl = 'https://icon.gif';
-
-        Http::preventStrayRequests();
-        Http::fake([
-            $imageUrl => Http::response('fakeBody', 200),
-        ]);
-
-        $this->iconService = $this->app->make(IconService::class);
-        $iconName          = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertNull($iconName);
-    }
-
-    #[Test]
-    public function test_build_from_remote_image_returns_null_when_remote_img_is_not_valid_resource()
-    {
-        $imageUrl = 'https://icon.png';
-        $resource = 'invalid_img_resource';
-
-        Http::preventStrayRequests();
-        Http::fake([
-            $imageUrl => Http::response($resource, 200),
-        ]);
-
-        $this->iconService = $this->app->make(IconService::class);
-        $iconName          = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertNull($iconName);
-    }
-
-    #[Test]
-    public function test_build_from_remote_image_returns_null_when_remote_is_not_public()
-    {
-        $imageUrl = 'http://localhost/icon.png';
-
-        Http::preventStrayRequests();
-
-        $this->iconService = $this->app->make(IconService::class);
-        $iconName          = $this->iconService->buildFromRemoteImage($imageUrl);
-
-        $this->assertNull($iconName);
     }
 
     #[Test]

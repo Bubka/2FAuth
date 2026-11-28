@@ -27,7 +27,6 @@ use App\Services\LogoLib\TfaLogoLib;
 use App\Services\TwoFAccountShareService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Http\Testing\FileFactory;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -248,25 +247,16 @@ class TwoFAccountControllerTest extends FeatureTestCase
         Storage::fake('icons');
         Storage::fake('iconPacks');
         Storage::fake('logos');
-        Storage::fake('imagesLink');
 
         Http::preventStrayRequests();
-        $validImage = (new FileFactory)->image('file.png', 10, 10);
-        $validImageRequestBody = stream_get_contents($validImage->tempFile, -1, 0);
-        $invalidImage = (new FileFactory)->createWithContent('infected.svg', OtpTestData::ICON_SVG_DATA_INFECTED);
-        $invalidImageRequestBody = stream_get_contents($invalidImage->tempFile, -1, 0);
 
         Http::fake([
             CommonDataProvider::TFA_URL                      => Http::response(HttpRequestTestData::SVG_LOGO_BODY, 200),
             CommonDataProvider::SELFH_URL                    => Http::response(HttpRequestTestData::SVG_LOGO_BODY, 200),
             CommonDataProvider::DASHBOARDICONS_URL           => Http::response(HttpRequestTestData::SVG_LOGO_BODY, 200),
             TfaLogoLib::TFA_JSON_URL                         => Http::response(HttpRequestTestData::TFA_JSON_BODY, 200),
-            OtpTestData::EXTERNAL_IMAGE_URL_DECODED          => Http::response($validImageRequestBody, 200),
-            OtpTestData::EXTERNAL_INFECTED_IMAGE_URL_DECODED => Http::response($invalidImageRequestBody, 200),
             'example.com/*'                                  => Http::response(null, 400),
         ]);
-
-        config(['2fauth.config.blockOtpauthImagelinkFetching' => false]);
 
         $this->user       = User::factory()->create();
         $this->userGroupA = Group::factory()->for($this->user)->create();
@@ -2825,50 +2815,6 @@ class TwoFAccountControllerTest extends FeatureTestCase
                 'uri' => OtpTestData::INVALID_OTPAUTH_URI,
             ])
             ->assertStatus(422);
-    }
-
-    #[Test]
-    public function test_preview_with_unreachable_image_but_official_logo_returns_success()
-    {
-        $this->user['preferences->getOfficialIcons'] = true;
-
-        $response = $this->actingAs($this->user, 'api-guard')
-            ->json('POST', '/api/v1/twofaccounts/preview', [
-                'uri' => OtpTestData::TOTP_URI_WITH_UNREACHABLE_IMAGE,
-            ])
-            ->assertOk();
-
-        $this->assertNotNull($response->json('icon'));
-    }
-
-    #[Test]
-    public function test_preview_with_unreachable_image_returns_success_with_no_icon()
-    {
-        $this->user['preferences->getOfficialIcons'] = false;
-
-        $response = $this->actingAs($this->user, 'api-guard')
-            ->json('POST', '/api/v1/twofaccounts/preview', [
-                'uri' => OtpTestData::TOTP_URI_WITH_UNREACHABLE_IMAGE,
-            ])
-            ->assertOk()
-            ->assertJsonFragment([
-                'icon' => null,
-            ]);
-    }
-
-    #[Test]
-    public function test_preview_with_infected_svg_image_stores_sanitized_image()
-    {
-        $this->user['preferences->getOfficialIcons'] = true;
-
-        $response = $this->actingAs($this->user, 'api-guard')
-            ->json('POST', '/api/v1/twofaccounts/preview', [
-                'uri' => OtpTestData::TOTP_URI_WITH_INFECTED_SVG_IMAGE,
-            ])
-            ->assertOk();
-
-        $svgContent = IconStore::get($response->getData()->icon);
-        $this->assertStringNotContainsString(OtpTestData::ICON_SVG_MALICIOUS_CODE, $svgContent);
     }
 
     #[Test]
