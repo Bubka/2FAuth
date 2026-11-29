@@ -1,1 +1,0 @@
-import{_ as e}from"./app-BbSxx8K_.js";function t(){let t=e({laptop:1024,desktop:1215});return{isLaptop:t.laptop,isDesktop:t.desktop}}export{t};

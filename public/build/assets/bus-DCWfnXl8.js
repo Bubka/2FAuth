@@ -1,0 +1,1 @@
+import{f as e}from"./app-DKoRRAry.js";var t=e(`bus`,{state:()=>({migrationUri:null,decodedUri:null,inManagementMode:!1,editedGroupName:null,username:null}),actions:{}});export{t};
