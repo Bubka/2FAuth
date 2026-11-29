@@ -35,6 +35,6 @@ class SendTwoFAccountSharedNotification
             } catch (\Throwable) {
                 // Nothing to do here, LogNotificationListener will log error details
             }
-    });
+        });
     }
 }

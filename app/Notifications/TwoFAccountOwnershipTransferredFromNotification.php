@@ -22,8 +22,8 @@ class TwoFAccountOwnershipTransferredFromNotification extends Notification
      */
     public function __construct(TwoFAccount $twofaccount, User $newOwner)
     {
-        $this->twofaccount   = $twofaccount;
-        $this->newOwner = $newOwner;
+        $this->twofaccount = $twofaccount;
+        $this->newOwner    = $newOwner;
     }
 
     /**
@@ -49,6 +49,7 @@ class TwoFAccountOwnershipTransferredFromNotification extends Notification
                 'twofaccount' => $this->twoFAccountLabel(),
             ]))
             ->line(__('message.notifications.twofaccount_ownership_transferred_from.existing_shares'))
+            ->line(__('message.notifications.twofaccount_ownership_transferred_from.not_from_me_alert'))
             ->action(__('link.go_to_2fauth_host'), Helpers::appUrl());
     }
 }
