@@ -1,5 +1,35 @@
 # Change log
 
+## [9.1.0] - 2026-11-29
+
+⚠️ This is a security release
+
+Administrators are strongly advised to review the security advisories for this version and to audit their user accounts for unexpected creations or privilege changes if the configuration of their instances matches the specific conditions described in those advisories (mainly reverse-proxy mode).
+
+### Added
+
+- When a user transfers ownership of a 2FA account, they receive an email confirming the transfer has been completed.
+
+### Removed
+
+- 2FAuth no longer supports the `image` otpauth URI parameter in order to reduce its attack surface. This removal does not affect official icon fetching, icon packs, or icon upload.
+
+### Fixed
+
+- Security advisory GHSA-qvwg-2j2m-x3hx : OTP Preview Image Fetch Bypasses the Public-Address Guard Through the Configured HTTP Proxy
+- Security advisory GHSA-85r4-9838-9hj7 : SSO callback still signs users in after Single Sign-On is disabled
+- Security advisory GHSA-vpxj-fhx9-j5pc : Reverse-proxy username case collision authenticates as another 2FAuth user
+- Security advisory GHSA-pc7x-qwc4-rxfp : Cross-origin request forgery in reverse-proxy TOTP ownership transfer
+- Security advisory GHSA-8875-355v-mq5r : Same-site CSRF in reverse-proxy mode lets users promote themselves to administrator
+
+#### New env vars
+
+- `AUTH_PROXY_ALLOWED_ORIGINS`: Comma-separated list of origins (other than the same-origin) allowed to send requests that carry out an action ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#AUTH_PROXY_ALLOWED_ORIGINS)). This environment variable applies only when 2FAuth is configured in reverse-proxy mode.
+
+#### Deprecated env vars
+
+- `BLOCK_OPTAUTH_IMAGELINK_FETCHING`
+
 ## [9.0.3] - 2026-11-23
 
 ⚠️ This is a security release
