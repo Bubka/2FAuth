@@ -672,6 +672,7 @@
     "message.notifications.new_device.resume": "A new device has just connected to your 2FAuth account.",
     "message.notifications.new_device.subject": "Connection to 2FAuth from a new device",
     "message.notifications.twofaccount_ownership_transferred_from.existing_shares": "If this 2FA account was shared before the ownership transfer, you might continue to have access to it depending on the sharing settings.",
+    "message.notifications.twofaccount_ownership_transferred_from.not_from_me_alert": "If you are not the one who initiated this transfer, please contact the 2FAuth administrator immediately.",
     "message.notifications.twofaccount_ownership_transferred_from.resume": "We wanted to let you know that your 2FA account :twofaccount has been transferred to :actor. You are now no longer the owner of this 2FA account and don't have full control over it anymore.",
     "message.notifications.twofaccount_ownership_transferred_from.subject": "Ownership transfer on a 2FA account",
     "message.notifications.twofaccount_ownership_transferred_to.check_shares": "As this 2FA account may have been shared with other users before this ownership transfer, you should review the account's sharing settings to ensure they are still appropriate.",
