@@ -709,13 +709,17 @@ class TwoFAccountControllerTest extends FeatureTestCase
     #[Test]
     public function test_show_ignores_client_supplied_timestamp_when_returning_otp()
     {
-        $this->travelTo(now()->startOfSecond());
-        $now = now()->timestamp;
+        $clientTimestamp = time() + 86400;
+        $before          = time();
 
-        $this->actingAs($this->user, 'api-guard')
-            ->json('GET', '/api/v1/twofaccounts/' . $this->twofaccountA->id . '?withOtp=1&at=' . ($now + 86400))
-            ->assertOk()
-            ->assertJsonPath('otp.generated_at', $now);
+        $response = $this->actingAs($this->user, 'api-guard')
+            ->json('GET', '/api/v1/twofaccounts/' . $this->twofaccountA->id . '?withOtp=1&at=' . $clientTimestamp)
+            ->assertOk();
+
+        $after = time();
+
+        $this->assertGreaterThanOrEqual($before, $response->json('otp.generated_at'));
+        $this->assertLessThanOrEqual($after, $response->json('otp.generated_at'));
     }
 
     #[Test]
@@ -730,25 +734,33 @@ class TwoFAccountControllerTest extends FeatureTestCase
             'created_by_user_id'  => $this->anotherUser->id,
         ]);
 
-        $this->travelTo(now()->startOfSecond());
-        $now = now()->timestamp;
+        $clientTimestamp = time() + 2592000;
+        $before          = time();
 
-        $this->actingAs($this->user, 'api-guard')
-            ->json('GET', '/api/v1/twofaccounts/' . $this->twofaccountC->id . '?withOtp=1&at=' . ($now + 2592000))
-            ->assertOk()
-            ->assertJsonPath('otp.generated_at', $now);
+        $response = $this->actingAs($this->user, 'api-guard')
+            ->json('GET', '/api/v1/twofaccounts/' . $this->twofaccountC->id . '?withOtp=1&at=' . $clientTimestamp)
+            ->assertOk();
+
+        $after = time();
+
+        $this->assertGreaterThanOrEqual($before, $response->json('otp.generated_at'));
+        $this->assertLessThanOrEqual($after, $response->json('otp.generated_at'));
     }
 
     #[Test]
     public function test_index_ignores_client_supplied_timestamp_when_returning_otp()
     {
-        $this->travelTo(now()->startOfSecond());
-        $now = now()->timestamp;
+        $clientTimestamp = time() + 86400;
+        $before          = time();
 
-        $this->actingAs($this->user, 'api-guard')
-            ->json('GET', '/api/v1/twofaccounts?withOtp=1&at=' . ($now + 86400))
-            ->assertOk()
-            ->assertJsonPath('0.otp.generated_at', $now);
+        $response = $this->actingAs($this->user, 'api-guard')
+            ->json('GET', '/api/v1/twofaccounts?withOtp=1&at=' . $clientTimestamp)
+            ->assertOk();
+
+        $after = time();
+
+        $this->assertGreaterThanOrEqual($before, $response->json('0.otp.generated_at'));
+        $this->assertLessThanOrEqual($after, $response->json('0.otp.generated_at'));
     }
 
     #[Test]
