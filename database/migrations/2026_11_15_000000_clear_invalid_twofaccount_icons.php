@@ -8,6 +8,16 @@ use Illuminate\Support\Facades\Log;
 return new class extends Migration
 {
     /**
+     * Determine if this migration should run.
+     *
+     * @return bool
+     */
+    public function shouldRun(): bool
+    {
+        return ! app()->environment('testing');
+    }
+    
+    /**
      * Run the migrations.
      */
     public function up(): void

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Facades\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\UserRegistrationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
@@ -52,45 +53,72 @@ class SocialiteController extends Controller
 
             return redirect('/error?err=sso_failed');
         }
-
-        $uniqueName     = $socialiteUser->getId() . '@' . $driver;
+        
+        $oauthId        = $socialiteUser->getId();
+        $uniqueName     = $oauthId . '@' . $driver;
         $socialiteEmail = $socialiteUser->getEmail() ?? $uniqueName;
         $socialiteName  = ($socialiteUser->getNickname() ?? $socialiteUser->getName()) . ' (' . $uniqueName . ')';
-        $oauthId        = $socialiteUser->getId();
 
-        /**
-         * @var User|null
-         */
-        $user = User::query()
-            ->where(DB::raw('LOWER(oauth_id)'), strtolower($oauthId))
-            ->where(DB::raw('LOWER(oauth_provider)'), strtolower($driver))
-            ->first();
+        try {
+            $user = DB::transaction(function () use ($oauthId, $driver, $socialiteEmail, $socialiteName) {
+                // Serialize SSO registration and prevent concurrent account creation.
+                DB::table('application_locks')
+                    ->where('name', 'first_user_registration')
+                    ->lockForUpdate()
+                    ->first();
 
-        // Don't know why but using firstOrNew() here does not work
-        if (! $user) {
-            $user = new User([
-                'oauth_id'       => $socialiteUser->getId(),
-                'oauth_provider' => $driver,
-            ]);
-        }
+                $user = User::query()
+                    ->where(DB::raw('LOWER(oauth_id)'), strtolower($oauthId))
+                    ->where(DB::raw('LOWER(oauth_provider)'), strtolower($driver))
+                    ->first();
 
-        if (! $user->exists) {
-            if (DB::table('users')
-                ->where(DB::raw('LOWER(email)'), strtolower($socialiteEmail))
-                ->exists()) {
+                if (! $user) {
+                    // Check whether the email is already used.
+                    if (DB::table('users')
+                        ->where(DB::raw('LOWER(email)'), strtolower($socialiteEmail))
+                        ->exists()) {
+                        throw new \RuntimeException('sso_email_already_used');
+                    }
+
+                    if (User::count() > 0 && Settings::get('disableRegistration') && ! Settings::get('keepSsoRegistrationEnabled')) {
+                        throw new \RuntimeException('sso_no_register');
+                    }
+
+                    $user = app(UserRegistrationService::class)->create([
+                        'oauth_id'       => $oauthId,
+                        'oauth_provider' => $driver,
+                        'email'          => $socialiteEmail,
+                        'name'           => $socialiteName,
+                        'password'       => Hash::make(Str::random()),
+                        'last_seen_at'   => Carbon::now()->format('Y-m-d H:i:s'),
+                    ]);
+                } else {
+                    $user->email        = $socialiteEmail;
+                    $user->name         = $socialiteName;
+                    $user->last_seen_at = Carbon::now()->format('Y-m-d H:i:s');
+
+                    $user->save();
+                }
+
+                return $user;
+            });
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() === 'sso_email_already_used') {
                 return redirect('/error?err=sso_email_already_used');
-            } elseif (User::count() === 0) {
-                $user->promoteToAdministrator();
-            } elseif (Settings::get('disableRegistration') && ! Settings::get('keepSsoRegistrationEnabled')) {
+            }
+
+            if ($e->getMessage() === 'sso_no_register') {
                 return redirect('/error?err=sso_no_register');
             }
-            $user->password = Hash::make(Str::random());
-        }
 
-        $user->email        = $socialiteEmail;
-        $user->name         = $socialiteName;
-        $user->last_seen_at = Carbon::now()->format('Y-m-d H:i:s');
-        $user->save();
+            Log::error($e);
+
+            return redirect('/error?err=sso_failed');
+        } catch (\Exception $e) {
+            Log::error($e);
+
+            return redirect('/error?err=sso_failed');
+        }
 
         Auth::guard()->login($user);
 

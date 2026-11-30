@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\Traits\HasAuthenticatedPayload;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UserStoreRequest;
 use App\Models\User;
+use App\Services\UserRegistrationService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\RegistersUsers;
 use Illuminate\Http\JsonResponse;
@@ -42,7 +43,11 @@ class RegisterController extends Controller
 
         $validated = $request->validated();
 
-        event(new Registered($user = $this->create($validated)));
+        event(new Registered($user = app(UserRegistrationService::class)->create([
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
+        ])));
 
         $this->guard()->login($user);
         /**
@@ -51,29 +56,5 @@ class RegisterController extends Controller
         $user = $this->guard()->user();
 
         return response()->json($this->authenticatedPayload('account created', $user), 201);
-    }
-
-    /**
-     * Create a new user instance after a valid registration.
-     *
-     * @return User
-     */
-    protected function create(array $data)
-    {
-        $user = User::create([
-            'name'     => $data['name'],
-            'email'    => $data['email'],
-            'password' => Hash::make($data['password']),
-        ]);
-
-        Log::info(sprintf('User ID #%s created', $user->id));
-
-        if (User::count() == 1) {
-            $user->promoteToAdministrator();
-            $user->save();
-            Log::notice(sprintf('User ID #%s set as administrator', $user->id));
-        }
-
-        return $user;
     }
 }

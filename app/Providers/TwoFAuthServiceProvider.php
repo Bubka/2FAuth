@@ -9,6 +9,7 @@ use App\Services\LogoLib\LogoLibManager;
 use App\Services\ReleaseRadarService;
 use App\Services\SettingService;
 use App\Services\TwoFAccountService;
+use App\Services\UserRegistrationService;
 use enshrined\svgSanitize\Sanitizer;
 use Illuminate\Contracts\Support\DeferrableProvider;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +25,10 @@ class TwoFAuthServiceProvider extends ServiceProvider implements DeferrableProvi
      */
     public function register()
     {
+        $this->app->singleton(UserRegistrationService::class, function () {
+            return new UserRegistrationService;
+        });
+
         $this->app->singleton(TwoFAccountService::class, function ($app) {
             return new TwoFAccountService($app->make(MigratorFactoryInterface::class));
         });
