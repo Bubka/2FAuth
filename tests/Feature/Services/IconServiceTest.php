@@ -4,6 +4,7 @@ namespace Tests\Feature\Services;
 
 use App\Facades\Icons;
 use App\Facades\LogoLib;
+use App\Models\User;
 use App\Services\IconService;
 use App\Services\LogoLib\TfaLogoLib;
 use Illuminate\Foundation\Testing\WithoutMiddleware;
@@ -55,6 +56,74 @@ class IconServiceTest extends FeatureTestCase
 
         $this->iconService = $this->app->make(IconService::class);
         $this->iconService->buildFromOfficialLogo('fakeService');
+    }
+
+    #[Test]
+    public function test_build_from_official_logo_uses_the_preferred_icon_pack()
+    {
+        $user                            = User::factory()->create();
+        $user['preferences->iconSource'] = 'iconpack';
+        $user['preferences->iconPack']   = 'myIconPack';
+        $user->save();
+
+        Storage::disk('iconPacks')->put('myIconPack/' . OtpTestData::ICON_SVG, HttpRequestTestData::SVG_LOGO_BODY_VARIANT_DARK);
+
+        $this->iconService = $this->app->make(IconService::class);
+        $icon              = $this->actingAs($user)->iconService->buildFromOfficialLogo(OtpTestData::ICON_NAME);
+
+        $this->assertNotNull($icon);
+        $this->assertStringContainsString(HttpRequestTestData::SVG_LOGO_BODY_VARIANT_DARK, Storage::disk('icons')->get($icon));
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_build_from_official_logo_does_not_query_online_collections_when_the_icon_pack_has_no_match()
+    {
+        $user                            = User::factory()->create();
+        $user['preferences->iconSource'] = 'iconpack';
+        $user['preferences->iconPack']   = 'myIconPack';
+        $user->save();
+
+        Storage::disk('iconPacks')->put('myIconPack/another-service.svg', HttpRequestTestData::SVG_LOGO_BODY_VARIANT_DARK);
+
+        $this->iconService = $this->app->make(IconService::class);
+        $icon              = $this->actingAs($user)->iconService->buildFromOfficialLogo(OtpTestData::ICON_NAME);
+
+        $this->assertNull($icon);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_build_from_official_logo_returns_null_when_the_preferred_icon_pack_path_is_invalid()
+    {
+        $user                            = User::factory()->create();
+        $user['preferences->iconSource'] = 'iconpack';
+        $user['preferences->iconPack']   = '../icons';
+        $user->save();
+
+        $this->iconService = $this->app->make(IconService::class);
+        $icon              = $this->actingAs($user)->iconService->buildFromOfficialLogo(OtpTestData::ICON_NAME);
+
+        $this->assertNull($icon);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_build_from_official_logo_ignores_a_preferred_icon_pack_that_is_not_a_string()
+    {
+        $user                            = User::factory()->create();
+        $user['preferences->iconSource'] = 'iconpack';
+        $user['preferences->iconPack']   = ['myIconPack'];
+        $user->save();
+
+        LogoLib::shouldReceive('driver->getIcon')
+            ->once()
+            ->with(OtpTestData::ICON_NAME)
+            ->andReturn('value');
+
+        $this->iconService = $this->app->make(IconService::class);
+
+        $this->assertEquals('value', $this->actingAs($user)->iconService->buildFromOfficialLogo(OtpTestData::ICON_NAME));
     }
 
     #[Test]
