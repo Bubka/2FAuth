@@ -101,7 +101,7 @@ nginx -t
 Download the latest stable composer:
 
 ```bash
-wget -qO /usr/local/bin/composer https://getcomposer.org/download/latest-stable/composer.phar
+wget --compression=auto -qO /usr/local/bin/composer https://getcomposer.org/download/latest-stable/composer.phar
 chmod 500 /usr/local/bin/composer
 ```
 
