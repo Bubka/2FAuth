@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Auth;
 
+use App\Facades\Settings;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -84,5 +85,81 @@ class ResetPasswordControllerTest extends FeatureTestCase
 
         $response->assertOk();
         $this->assertTrue(Hash::check('newpassword', $this->user->password));
+    }
+
+    #[Test]
+    public function test_reset_password_of_sso_account_is_rejected_by_default()
+    {
+        $this->user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $oldHash    = $this->user->password;
+        $token      = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['email']);
+
+        $this->assertSame($oldHash, $this->user->fresh()->password);
+    }
+
+    #[Test]
+    public function test_reset_password_of_sso_account_returns_same_error_as_invalid_token()
+    {
+        $this->user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $local      = User::factory()->create();
+        $payload    = fn (User $user, string $token) => [
+            'email'                 => $user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ];
+
+        $sso     = $this->json('POST', '/user/password/reset', $payload($this->user, Password::broker()->createToken($this->user)));
+        $invalid = $this->json('POST', '/user/password/reset', $payload($local, 'invalid-token'));
+
+        $this->assertSame(
+            $invalid->json('errors.email'),
+            $sso->json('errors.email')
+        );
+    }
+
+    #[Test]
+    public function test_reset_password_of_sso_account_succeeds_when_allowed()
+    {
+        Settings::set('allowPasswordForSsoAccounts', true);
+
+        $this->user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $token      = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])->assertOk();
+
+        $this->assertTrue(Hash::check('newpassword', $this->user->fresh()->password));
+    }
+
+    #[Test]
+    public function test_reset_password_of_sso_account_succeeds_when_sso_is_disabled()
+    {
+        Settings::set('enableSso', false);
+
+        $this->user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $token      = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])->assertOk();
+
+        $this->assertTrue(Hash::check('newpassword', $this->user->fresh()->password));
     }
 }

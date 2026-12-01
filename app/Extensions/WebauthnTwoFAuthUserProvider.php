@@ -19,6 +19,11 @@ class WebauthnTwoFAuthUserProvider extends WebAuthnUserProvider
             return $this->validateWebAuthn($user, $credentials);
         }
 
+        // Accounts managed by an SSO provider may be barred from using a local password.
+        if ($user->isPasswordUsageForbidden()) {
+            return false;
+        }
+
         // If the user disabled the fallback, we will validate the credential password.
         return $user->preferences['useWebauthnOnly'] == false && EloquentUserProvider::validateCredentials($user, $credentials);
     }

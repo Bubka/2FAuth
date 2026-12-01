@@ -5,6 +5,7 @@ namespace Tests\Api\v1\Controllers;
 use App\Api\v1\Controllers\UserManagerController;
 use App\Api\v1\Resources\UserAuthenticationResource;
 use App\Api\v1\Resources\UserManagerResource;
+use App\Facades\Settings;
 use App\Models\AuthLog;
 use App\Models\TwoFAccount;
 use App\Models\User;
@@ -184,6 +185,38 @@ class UserManagerControllerTest extends FeatureTestCase
         Notification::assertSentTo($user, ResetPassword::class, function ($notification, $channels) use ($resetToken) {
             return Hash::check($notification->token, $resetToken->token) === true;
         });
+    }
+
+    #[Test]
+    public function test_resetPassword_of_sso_account_returns_error_and_keeps_password()
+    {
+        Notification::fake();
+
+        $user        = User::factory()->ssoUser()->create();
+        $oldPassword = $user->password;
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/password/reset')
+            ->assertStatus(400)
+            ->assertJsonStructure(['message', 'reason']);
+
+        $this->assertSame($oldPassword, $user->fresh()->password);
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_resetPassword_of_former_sso_account_succeeds_when_sso_is_disabled()
+    {
+        Notification::fake();
+        Settings::set('enableSso', false);
+
+        $user = User::factory()->ssoUser()->create();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/password/reset')
+            ->assertOk();
+
+        Notification::assertSentTo($user, ResetPassword::class);
     }
 
     #[Test]

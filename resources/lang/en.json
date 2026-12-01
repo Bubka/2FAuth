@@ -127,6 +127,8 @@
     "field.account": "Account",
     "field.algorithm.help": "The algorithm used to secure your security codes",
     "field.algorithm": "Algorithm",
+    "field.allow_password_for_sso_accounts.help": "Let accounts created through SSO reset their password and sign in with their email and password. When disabled, these accounts can only sign in through SSO and any existing password is ignored",
+    "field.allow_password_for_sso_accounts": "Allow password for SSO accounts",
     "field.allow_pat_in_sso_only.help": "Let users create personal access tokens and use them to authenticate with third party application like the 2FAuth web extension",
     "field.allow_pat_in_sso_only": "Allow PAT usage",
     "field.apiToken.help": "The Personal Access Token (PAT) to authenticate the extension to the server. You can generate one from the Settings > OAuth page of your 2FAuth user account",

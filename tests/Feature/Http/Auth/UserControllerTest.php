@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Auth;
 
+use App\Facades\Settings;
 use App\Http\Controllers\Auth\UserController;
 use App\Http\Middleware\RejectIfDemoMode;
 use App\Http\Requests\UserUpdateRequest;
@@ -184,6 +185,36 @@ class UserControllerTest extends FeatureTestCase
                 'password' => 'wrongPassword',
             ])
             ->assertStatus(400);
+    }
+
+    #[Test]
+    public function test_update_user_of_sso_account_returns_bad_request()
+    {
+        $user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+
+        $this->actingAs($user, 'web-guard')
+            ->json('PUT', '/user', [
+                'name'     => self::NEW_USERNAME,
+                'email'    => self::NEW_EMAIL,
+                'password' => self::PASSWORD,
+            ])
+            ->assertStatus(400);
+    }
+
+    #[Test]
+    public function test_update_user_of_former_sso_account_returns_success_when_sso_is_disabled()
+    {
+        Settings::set('enableSso', false);
+
+        $user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+
+        $this->actingAs($user, 'web-guard')
+            ->json('PUT', '/user', [
+                'name'     => self::NEW_USERNAME,
+                'email'    => self::NEW_EMAIL,
+                'password' => self::PASSWORD,
+            ])
+            ->assertOk();
     }
 
     #[Test]

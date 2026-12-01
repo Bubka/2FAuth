@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laragear\WebAuthn\Models\WebAuthnCredential;
 use Laragear\WebAuthn\WebAuthnAuthentication;
@@ -177,6 +178,23 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     }
 
     /**
+     * Say if the account is managed by an SSO provider that is currently enabled.
+     */
+    public function isManagedBySso() : bool
+    {
+        return filled($this->oauth_provider) && Settings::get('enableSso');
+    }
+
+    /**
+     * Say if the user is barred from using a local password (reset, email+password login)
+     * because the account is managed by an SSO provider and the admin does not allow it.
+     */
+    public function isPasswordUsageForbidden() : bool
+    {
+        return $this->isManagedBySso() && ! Settings::get('allowPasswordForSsoAccounts');
+    }
+
+    /**
      * Send the password reset notification.
      *
      * @param  string  $token
@@ -184,6 +202,12 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
      */
     public function sendPasswordResetNotification($token)
     {
+        if ($this->isPasswordUsageForbidden()) {
+            Log::notice(sprintf('Password reset link not sent to user ID #%s: local password is not allowed for SSO accounts', $this->id));
+
+            return;
+        }
+
         $this->notify((new ResetPassword($token))->locale($this->preferredLocale() == 'browser' ? App::currentLocale() : $this->preferredLocale()));
     }
 

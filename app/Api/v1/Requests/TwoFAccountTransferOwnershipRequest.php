@@ -32,7 +32,7 @@ class TwoFAccountTransferOwnershipRequest extends FormRequest
                 'string',
                 Rule::requiredIf(
                     Auth::getDefaultDriver() !== 'reverse-proxy-guard'
-                    && ! $this->user()?->oauth_provider
+                    && ! $this->user()?->isManagedBySso()
                 ),
             ],
         ];

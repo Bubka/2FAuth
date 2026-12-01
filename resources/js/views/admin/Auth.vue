@@ -98,6 +98,8 @@
                         <FormCheckbox v-model="appSettings.useSsoOnly" @update:model-value="val => saveSetting('useSsoOnly', val)" fieldName="useSsoOnly" label="field.use_sso_only" help="field.use_sso_only.help" :isDisabled="!appSettings.enableSso" :isIndented="true" />
                         <!-- Allow Pat In SSO Only -->
                         <FormCheckbox v-model="appSettings.allowPatWhileSsoOnly" @update:model-value="val => saveSetting('allowPatWhileSsoOnly', val)" fieldName="allowPatWhileSsoOnly" label="field.allow_pat_in_sso_only" help="field.allow_pat_in_sso_only.help" :isDisabled="!appSettings.useSsoOnly" :isIndented="true" />
+                        <!-- Allow password for SSO accounts -->
+                        <FormCheckbox v-model="appSettings.allowPasswordForSsoAccounts" @update:model-value="val => saveSetting('allowPasswordForSsoAccounts', val)" fieldName="allowPasswordForSsoAccounts" label="field.allow_password_for_sso_accounts" help="field.allow_password_for_sso_accounts.help" :isDisabled="!appSettings.enableSso" :isIndented="true" />
                     <h4 class="title is-4 pt-4">{{ $t('heading.registrations') }}</h4>
                     <!-- restrict registration -->
                     <FormCheckbox v-model="appSettings.restrictRegistration" @update:model-value="val => saveSetting('restrictRegistration', val)" fieldName="restrictRegistration" :isDisabled="appSettings.disableRegistration" label="field.restrict_registration" help="field.restrict_registration.help" />

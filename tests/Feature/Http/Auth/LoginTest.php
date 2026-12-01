@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Auth;
 
 use App\Exceptions\Handler;
+use App\Facades\Settings;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Middleware\KickOutInactiveUser;
 use App\Http\Middleware\LogUserLastSeen;
@@ -103,6 +104,45 @@ class LoginTest extends FeatureTestCase
                 'preferences',
                 'appSettings',
             ]);
+    }
+
+    #[Test]
+    public function test_sso_account_cannot_login_with_password_by_default()
+    {
+        $sso = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+
+        $this->json('POST', '/user/login', [
+            'email'    => $sso->email,
+            'password' => self::PASSWORD,
+        ])->assertUnauthorized();
+    }
+
+    #[Test]
+    public function test_sso_account_can_login_with_password_when_allowed()
+    {
+        Notification::fake();
+        Settings::set('allowPasswordForSsoAccounts', true);
+
+        $sso = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+
+        $this->json('POST', '/user/login', [
+            'email'    => $sso->email,
+            'password' => self::PASSWORD,
+        ])->assertOk();
+    }
+
+    #[Test]
+    public function test_sso_account_can_login_with_password_when_sso_is_disabled()
+    {
+        Notification::fake();
+        Settings::set('enableSso', false);
+
+        $sso = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+
+        $this->json('POST', '/user/login', [
+            'email'    => $sso->email,
+            'password' => self::PASSWORD,
+        ])->assertOk();
     }
 
     #[Test]

@@ -21,7 +21,7 @@ class PasswordController extends Controller
         $user      = $request->user();
         $validated = $request->validated();
 
-        if ($user->oauth_provider) {
+        if ($user->isPasswordUsageForbidden()) {
             Log::notice('Password update rejected: external account from a sso provider');
 
             return response()->json(['message' => __('error.account_managed_by_external_provider')], 400);

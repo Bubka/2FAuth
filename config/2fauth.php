@@ -174,6 +174,7 @@ return [
         'enableSso' => true,
         'useSsoOnly' => false,
         'allowPatWhileSsoOnly' => false,
+        'allowPasswordForSsoAccounts' => false,
         'restrictRegistration' => false,
         'restrictList' => '',
         'restrictRule' => '',

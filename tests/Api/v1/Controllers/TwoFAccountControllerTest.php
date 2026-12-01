@@ -1554,6 +1554,32 @@ class TwoFAccountControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_transfer_ownership_from_former_sso_user_expects_password_when_sso_is_disabled()
+    {
+        Settings::set('enableSharing', true);
+        Settings::set('enableSso', false);
+
+        $ssoUser = User::factory()->ssoUser()->create();
+        $twofaccountToTransfer = TwoFAccount::factory()
+            ->for($ssoUser)
+            ->create();
+
+        $this->actingAs($ssoUser, 'api-guard')
+            ->json('PATCH', '/api/v1/twofaccounts/' . $twofaccountToTransfer->id . '/owner', [
+                'new_owner_id' => $this->user->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['confirm_password']);
+
+        $this->actingAs($ssoUser, 'api-guard')
+            ->json('PATCH', '/api/v1/twofaccounts/' . $twofaccountToTransfer->id . '/owner', [
+                'new_owner_id' => $this->user->id,
+                'confirm_password' => strrev(self::DEFAULT_USER_PASSWORD),
+            ])
+            ->assertUnauthorized();
+    }
+
+    #[Test]
     public function test_transfer_ownership_of_missing_twofaccount_returns_not_found()
     {
         Settings::set('enableSharing', true);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Auth;
 
+use App\Facades\Settings;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Middleware\RejectIfAuthenticated;
 use App\Http\Middleware\RejectIfDemoMode;
@@ -104,6 +105,36 @@ class ForgotPasswordControllerTest extends FeatureTestCase
         Notification::assertSentTo($this->user, ResetPassword::class, function ($notification, $channels) use ($token) {
             return Hash::check($notification->token, $token->token) === true;
         });
+    }
+
+    #[Test]
+    public function test_submit_email_password_request_for_sso_account_sends_no_mail_and_answers_the_same()
+    {
+        Notification::fake();
+
+        $local = User::factory()->create();
+        $sso   = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+
+        $localResponse = $this->json('POST', '/user/password/lost', ['email' => $local->email]);
+        $ssoResponse   = $this->json('POST', '/user/password/lost', ['email' => $sso->email]);
+
+        $ssoResponse->assertStatus(200);
+        $this->assertSame($localResponse->getContent(), $ssoResponse->getContent());
+        Notification::assertSentTo($local, ResetPassword::class);
+        Notification::assertNotSentTo($sso, ResetPassword::class);
+    }
+
+    #[Test]
+    public function test_submit_email_password_request_for_sso_account_sends_mail_when_allowed()
+    {
+        Notification::fake();
+        Settings::set('allowPasswordForSsoAccounts', true);
+
+        $sso = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+
+        $this->json('POST', '/user/password/lost', ['email' => $sso->email])->assertStatus(200);
+
+        Notification::assertSentTo($sso, ResetPassword::class);
     }
 
     #[Test]

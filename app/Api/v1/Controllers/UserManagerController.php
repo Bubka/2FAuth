@@ -53,6 +53,16 @@ class UserManagerController extends Controller
 
         $this->authorize('update', $user);
 
+        // No link would be sent to this account, so do not replace its password either
+        if ($user->isPasswordUsageForbidden()) {
+            Log::notice(sprintf('Password reset for User ID #%s rejected: local password is not allowed for SSO accounts', $user->id));
+
+            return response()->json([
+                'message' => 'bad request',
+                'reason'  => __('error.no_pwd_reset_for_this_user_type'),
+            ], 400);
+        }
+
         $credentials = [
             'token'    => $this->broker()->createToken($user),
             'email'    => $user->email,

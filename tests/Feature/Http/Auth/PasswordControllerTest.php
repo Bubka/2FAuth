@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Http\Auth;
 
+use App\Facades\Settings;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Models\User;
 use Database\Factories\UserFactory;
 use Illuminate\Support\Facades\Config;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\FeatureTestCase;
 
@@ -128,5 +130,34 @@ class PasswordControllerTest extends FeatureTestCase
             ->assertJsonStructure([
                 'message',
             ]);
+    }
+
+    #[Test]
+    #[DataProvider('passwordAllowedForSsoAccountProvider')]
+    public function test_update_pwd_of_oauth_user_succeeds_when_password_usage_is_permitted(string $setting, bool $value)
+    {
+        Settings::set($setting, $value);
+
+        $this->user = User::factory()->create([
+            'password'       => self::PASSWORD,
+            'oauth_id'       => '12345',
+            'oauth_provider' => 'github',
+        ]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PATCH', '/user/password', [
+                'currentPassword'       => self::PASSWORD,
+                'password'              => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])
+            ->assertOk();
+    }
+
+    public static function passwordAllowedForSsoAccountProvider() : array
+    {
+        return [
+            'option enabled' => ['allowPasswordForSsoAccounts', true],
+            'sso disabled'   => ['enableSso', false],
+        ];
     }
 }
