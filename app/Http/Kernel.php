@@ -19,6 +19,7 @@ use App\Http\Middleware\RejectIfDemoMode;
 use App\Http\Middleware\RejectIfReverseProxy;
 use App\Http\Middleware\RejectIfShareDisabled;
 use App\Http\Middleware\RejectIfSsoDisabled;
+use App\Http\Middleware\RejectIfSsoOnly;
 use App\Http\Middleware\RejectIfSsoOnlyAndNotForAdmin;
 use App\Http\Middleware\RejectPatIfNotAllowed;
 use App\Http\Middleware\SetLanguage;
@@ -114,6 +115,7 @@ class Kernel extends HttpKernel
         'rejectIfAllUsersSharingScopeDisabled' => RejectIfAllUsersSharingScopeDisabled::class,
         'rejectIfReverseProxy'                 => RejectIfReverseProxy::class,
         'rejectPatIfNotAllowed'                => RejectPatIfNotAllowed::class,
+        'rejectIfSsoOnly'                      => RejectIfSsoOnly::class,
         'rejectIfSsoOnlyAndNotForAdmin'        => RejectIfSsoOnlyAndNotForAdmin::class,
         'rejectIfSsoDisabled'                  => RejectIfSsoDisabled::class,
         'cache.headers'                        => SetCacheHeaders::class,

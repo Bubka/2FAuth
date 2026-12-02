@@ -7,6 +7,7 @@ use App\Http\Middleware\RejectIfSsoOnlyAndNotForAdmin;
 use App\Models\User;
 use Database\Factories\UserFactory;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -94,16 +95,54 @@ class RejectIfSsoOnlyAndNotForAdminMiddlewareTest extends FeatureTestCase
             ->assertMethodNotAllowed();
     }
 
+    #[Test]
+    public function test_registration_returns_NOT_ALLOWED_even_with_an_admin_email()
+    {
+        $this->json('POST', '/user', [
+            'name'                  => 'Case Probe',
+            'email'                 => $this->admin->email,
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])
+            ->assertMethodNotAllowed();
+    }
+
+    #[Test]
+    public function test_registration_with_case_variant_of_legacy_admin_email_creates_no_user()
+    {
+        DB::table('users')->where('id', $this->admin->id)->update(['email' => 'LegacyAdmin@Example.org']);
+
+        $this->json('POST', '/user', [
+            'name'                  => 'Case Probe',
+            'email'                 => 'LegacyAdmin@Example.org',
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])
+            ->assertMethodNotAllowed()
+            ->assertCookieMissing('laravel_token');
+
+        $this->assertDatabaseMissing('users', ['email' => 'legacyadmin@example.org']);
+    }
+
+    #[Test]
+    public function test_case_variant_of_admin_email_is_not_allowed_when_a_non_admin_user_matches()
+    {
+        DB::table('users')->where('id', $this->admin->id)->update(['email' => 'LegacyAdmin@Example.org']);
+        DB::table('users')->where('id', $this->user->id)->update(['email' => 'legacyadmin@example.org']);
+
+        $this->json('POST', '/user/login', [
+            'email'    => 'legacyadmin@example.org',
+            'password' => self::PASSWORD,
+        ])
+            ->assertMethodNotAllowed();
+    }
+
     /**
      * Provide Valid data for validation test
      */
     public static function providePublicEndPoints() : array
     {
         return [
-            'PWD_REGISTER' => [
-                'method' => 'POST',
-                'url'    => '/user',
-            ],
             'PWD_LOGIN' => [
                 'method' => 'POST',
                 'url'    => '/user/login',

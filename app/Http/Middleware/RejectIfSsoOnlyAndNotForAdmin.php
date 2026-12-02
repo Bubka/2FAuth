@@ -24,12 +24,17 @@ class RejectIfSsoOnlyAndNotForAdmin
     {
         if (Settings::get('useSsoOnly')) {
             if ($email = $request->input('email', null)) {
-                $user = User::whereEmail($email)->first();
+                // Case-insensitive lookup: legacy rows may hold a non-normalized email. Every
+                // matching row must be an administrator, so a case variant can't borrow the exception.
+                $users = is_string($email)
+                    ? User::whereRaw('LOWER(email) = ?', [strtolower($email)])->get()
+                    : collect();
+                $isAllowed = $users->isNotEmpty() && $users->every(fn (User $user) => $user->isAdministrator());
             } else {
-                $user = Auth::user();
+                $isAllowed = Auth::user()?->isAdministrator() === true;
             }
 
-            if ($user?->isAdministrator()) {
+            if ($isAllowed) {
                 return $next($request);
             }
 

@@ -34,8 +34,11 @@ use Illuminate\Support\Facades\Route;
 /**
  * Routes that only work for unauthenticated user (otherwise, the user is logged out)
  */
-Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout', 'setLanguage']], function () {
+Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnly', 'forceLogout', 'setLanguage']], function () {
     Route::post('user', [RegisterController::class, 'register'])->name('user.register');
+});
+
+Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout', 'setLanguage']], function () {
     Route::post('user/password/lost', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:10,1')->name('user.password.lost');
     Route::post('user/password/reset', [ResetPasswordController::class, 'reset'])->name('password.reset');
     Route::post('webauthn/login/options', [WebAuthnLoginController::class, 'options'])->name('webauthn.login.options');
