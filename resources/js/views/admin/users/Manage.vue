@@ -316,8 +316,8 @@
                                     </a>)
                                 </span>
                                 <template v-else>
-                                    <span class="is-block block">{{ $t('message.sso_conversion_help') }}</span>
-                                    <span class="is-block block has-text-danger">{{ $t('message.sso_conversion_link_warning') }}</span>
+                                    <span class="is-block block has-text-grey-dark">{{ $t('message.sso_conversion_help') }}</span>
+                                    <span class="is-block block is-left-bordered-danger">{{ $t('message.sso_conversion_link_warning') }}</span>
                                 </template>
                                 <div v-if="!managedUser.info.is_admin && conversionLink" class="notification is-warning">
                                     <span class="is-block mb-2">{{ $t('message.sso_conversion_link_help', { hours: conversionLinkValidity }) }}</span>
