@@ -6,7 +6,10 @@ use App\Facades\Settings;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Models\User;
 use Database\Factories\UserFactory;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\FeatureTestCase;
@@ -52,6 +55,33 @@ class PasswordControllerTest extends FeatureTestCase
             ->assertJsonStructure([
                 'message',
             ]);
+    }
+
+    #[Test]
+    public function test_update_invalidates_previously_issued_reset_token()
+    {
+        $token = Password::broker()->createToken($this->user);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PATCH', '/user/password', [
+                'currentPassword'       => self::PASSWORD,
+                'password'              => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])
+            ->assertOk();
+
+        $this->assertFalse(Password::broker()->tokenExists($this->user->fresh(), $token));
+
+        Auth::guard('web-guard')->logout();
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'token'                 => $token,
+            'password'              => 'attackerPassword',
+            'password_confirmation' => 'attackerPassword',
+        ])->assertStatus(422);
+
+        $this->assertTrue(Hash::check(self::NEW_PASSWORD, $this->user->fresh()->password));
     }
 
     #[Test]

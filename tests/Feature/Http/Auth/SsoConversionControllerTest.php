@@ -55,6 +55,18 @@ class SsoConversionControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_convert_revokes_pending_password_reset_token()
+    {
+        $resetToken = Password::broker()->createToken($this->sso);
+        $token      = Password::broker('sso-conversion')->createToken($this->sso);
+
+        $this->json('POST', '/user/sso/convert', $this->payload($token))->assertOk();
+
+        $this->assertSame(0, DB::table(config('auth.passwords.users.table'))->count());
+        $this->assertFalse(Password::broker()->tokenExists($this->sso->fresh(), $resetToken));
+    }
+
+    #[Test]
     public function test_convert_is_available_when_sso_is_enabled_and_restricted_to_sso_only()
     {
         Settings::set('enableSso', true);

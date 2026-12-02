@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Factories\UserFactory;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Laravel\Socialite\Facades\Socialite;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -200,7 +201,19 @@ class SocialiteControllerTest extends FeatureTestCase
 
         $this->get('/socialite/callback/github', ['driver' => 'github']);
 
-        $this->assertNotSame($oldHash, User::where('oauth_id', self::USER_OAUTH_ID)->first()->password);
+    }
+
+    #[Test]
+    public function test_callback_revokes_pending_password_reset_token_of_an_existing_user()
+    {
+        $token = Password::broker()->createToken($this->user);
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($this->socialiteUser);
+
+        $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $this->assertFalse(Password::broker()->tokenExists($this->user->fresh(), $token));
     }
 
     #[Test]

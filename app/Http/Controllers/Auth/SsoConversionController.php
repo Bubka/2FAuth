@@ -26,11 +26,11 @@ class SsoConversionController extends Controller
      */
     public function convert(SsoConversionRequest $request)
     {
-        $broker = Password::broker('sso-conversion');
-        $user   = $broker->getUser(['email' => $request->validated('current_email')]);
+        $ssoBroker = Password::broker('sso-conversion');
+        $user      = $ssoBroker->getUser(['email' => $request->validated('current_email')]);
 
         // Same error whatever is wrong to not leak anything about the account
-        if (! $user instanceof User || ! $user->isSsoAccount() || $user->isAdministrator() || ! $broker->tokenExists($user, $request->validated('token'))) {
+        if (! $user instanceof User || ! $user->isSsoAccount() || $user->isAdministrator() || ! $ssoBroker->tokenExists($user, $request->validated('token'))) {
             Log::notice('SSO conversion rejected: invalid link or ineligible account');
 
             throw ValidationException::withMessages(['token' => [__('message.invalid_conversion_link')]]);
@@ -42,9 +42,10 @@ class SsoConversionController extends Controller
         $request->validate(['email' => [Rule::unique('users', 'email')->ignore($user->id)]]);
 
         try {
-            DB::transaction(function () use ($user, $email, $request, $broker) {
+            DB::transaction(function () use ($user, $email, $request, $ssoBroker) {
                 // Must happen first: the token is indexed by the current email
-                $broker->deleteToken($user);
+                $ssoBroker->deleteToken($user);
+                Password::broker()->deleteToken($user);
 
                 $user->email          = $email;
                 $user->password       = Hash::make($request->validated('password'));

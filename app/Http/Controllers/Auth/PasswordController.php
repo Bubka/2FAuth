@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
 
 class PasswordController extends Controller
 {
@@ -37,6 +38,9 @@ class PasswordController extends Controller
             $user->update([
                 'password' => Hash::make($validated['password']),
             ]);
+
+            // Any pending reset token must not outlive the password rotation
+            Password::broker()->deleteToken($user);
             Log::info(sprintf('Password of user ID #%s updated', $user->id));
         }
 
