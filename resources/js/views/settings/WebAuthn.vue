@@ -23,8 +23,9 @@
     const credentials = ref([])
     const isFetching = ref(false)
 
+    // Administrators keep WebAuthn when authentication is restricted to SSO only
     const isDisabled = computed(() => {
-        return (appSettings.enableSso && appSettings.useSsoOnly) || user.authenticated_by_proxy
+        return (appSettings.enableSso && appSettings.useSsoOnly && ! user.isAdmin) || user.authenticated_by_proxy
     })
     
     onMounted(() => {
@@ -138,6 +139,7 @@
         </template>
         <template #content>
             <FormWrapper>
+            <UseColorMode v-slot="{ mode }">
                 <div v-if="isDisabled && user.oauth_provider" class="notification is-warning has-text-centered">
                     {{ $t('message.sso_only_x_settings_are_disabled', { auth_method: 'WebAuthn' }) }}
                 </div>
@@ -155,20 +157,23 @@
                 </div>
                 <!-- credentials list -->
                 <div v-if="credentials.length > 0" class="field">
-                    <UseColorMode v-slot="{ mode }">
-                        <div v-for="credential in credentials" :key="credential.id" class="group-item is-size-5 is-size-6-mobile">
-                            {{ displayName(credential) }}
-                            <!-- revoke link -->
-                            <button type="button" class="button tag is-pulled-right" :class="mode === 'dark' ? 'is-dark':'is-white'" @click="revokeCredential(credential.id)" :title="$t('tooltip.revoke')">
-                                {{ $t('label.revoke') }}
-                            </button>
-                        </div>
-                    </UseColorMode>
+                    <div v-for="credential in credentials" :key="credential.id" class="group-item is-size-5 is-size-6-mobile">
+                        {{ displayName(credential) }}
+                        <!-- revoke link -->
+                        <button type="button" class="button tag is-pulled-right" :class="mode === 'dark' ? 'is-dark':'is-white'" @click="revokeCredential(credential.id)" :title="$t('tooltip.revoke')">
+                            {{ $t('label.revoke') }}
+                        </button>
+                    </div>
                     <div class="mt-2 is-size-7 is-pulled-right">
                         {{ $t('message.revoking_a_device_is_permanent')}}
                     </div>
                 </div>
                 <Spinner :isVisible="isFetching && credentials.length === 0" type="list-loading" />
+                <div v-if="credentials.length > 0 && user.oauth_provider && user.email" class="is-size-7-mobile mt-6 is-clear-both">
+                    <span class="is-block">{{ $t('message.sso_use_this_email_to_sign_in') }}</span>
+                    <span class="is-block my-2 is-size-6-mobile has-text-link" >{{ user.email }}</span>
+                    <span class="is-block">{{ $t('message.sso_email_is_provided_by_sso_provider') }}</span>
+                </div>
                 <h4 class="title is-4 pt-6">{{ $t('heading.options') }}</h4>
                 <div class="field">
                     {{ $t('message.need_a_security_device_to_enable_options')}}
@@ -186,6 +191,7 @@
                     <p class="help">{{ $t('field.use_webauthn_only.help_bis') }}</p>
                     <p class="help mt-3">{{ $t('field.use_webauthn_only.help_ter') }}</p>
                 </form>
+            </UseColorMode>
             </FormWrapper>
         </template>
         <template #footer>

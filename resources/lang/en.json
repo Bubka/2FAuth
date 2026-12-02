@@ -747,6 +747,8 @@
     "message.sign_in_using": "Sign in using",
     "message.some_translation_are_missing": "Some translations are missing using the browser preferred language?",
     "message.sso_only_form_restricted_to_admin": "Regular users must sign in with SSO. Other methods are for administrators only.",
+    "message.sso_use_this_email_to_sign_in": "Use this email address to sign in with your security device:",
+    "message.sso_email_is_provided_by_sso_provider": "It is provided by your SSO provider and may change if it is updated on the provider side.",
     "message.sso_only_x_settings_are_disabled": "Authentication is restricted to SSO only, {auth_method} is disabled",
     "message.stream.camera_not_suitable.reason": "Installed cameras are not suitable",
     "message.stream.camera_not_suitable.solution": "Please use another device/camera",
