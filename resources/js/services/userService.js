@@ -94,6 +94,16 @@ export default {
     },
 
     /**
+     * Generate a link letting an SSO user turn its account into a local one
+     *
+     * @param {number} id
+     * @returns promise
+     */
+    createSsoConversionLink(id, config = {}) {
+        return apiClient.post('/users/' + id + '/sso-conversion', {}, { ...config })
+    },
+
+    /**
      * Delete user
      * 
      * @returns promise

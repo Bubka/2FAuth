@@ -8,7 +8,7 @@
     import { useBusStore } from '@/stores/bus'
     import { useI18n } from 'vue-i18n'
     import { useErrorHandler } from '@2fauth/stores'
-    import { LucideSquareUser } from '@lucide/vue'
+    import { LucideCopy, LucideSquareUser } from '@lucide/vue'
     import { useSettingsBreakpoints } from '@/composables/breakpoints'
 
     const errorHandler = useErrorHandler()
@@ -19,11 +19,14 @@
     const bus = useBusStore()
     const $2fauth = inject('2fauth')
     const { isLaptop } = useSettingsBreakpoints()
+    const { copy } = useClipboard({ legacy: true })
 
     const isFetching = ref(false)
     const managedUser = ref(null)
     const listUserPreferences = ref(null)
     const showFullLogLink = ref(false)
+    const conversionLink = ref(null)
+    const conversionLinkValidity = ref(0)
 
     const props = defineProps({
         userId: [Number, String]
@@ -92,6 +95,39 @@
     }
 
     /**
+     * Generates a link letting an SSO user turn its account into a local one
+     */
+    async function createConversionLink() {
+        if (! confirmForYourself()) {
+            return false
+        }
+
+        if (confirm(t('confirmation.get_conversion_link')) === true) {
+            userService.createSsoConversionLink(managedUser.value.info.id, { returnError: true })
+            .then(response => {
+                conversionLink.value = response.data.link
+                conversionLinkValidity.value = Math.round(response.data.expires_in / 60)
+            })
+            .catch(error => {
+                if(error.response.status === 400) {
+                    notify.alert({ text: error.response.data.reason })
+                }
+                else {
+                    errorHandler.show(error)
+                }
+            })
+        }
+    }
+
+    /**
+     * Copies data to clipboard and notifies on success
+     */
+    function copyToClipboard(data) {
+        copy(data)
+        notify.success({ text: t('notification.copied_to_clipboard') })
+    }
+
+    /**
      * Set admin role
      * 
      * @param {string} preference 
@@ -119,9 +155,10 @@
             notify.success({ text: t('notification.user_role_updated') })
         })
         .catch(error => {
+            managedUser.value.info.is_admin = ! isAdmin
+
             if( error.response.status === 403 ) {
                 notify.alert({ text: error.response.data.message })
-                managedUser.value.info.is_admin = true
             }
             else {
                 errorHandler.show(error)
@@ -258,8 +295,47 @@
                     <h2 v-if="!$2fauth.config.proxyAuth" ref="heading-access" class="title is-4">{{ $t('heading.access') }}</h2>
                     <!-- access -->
                     <div v-if="!$2fauth.config.proxyAuth" class="block">
+                        <!-- SSO account: no local password, conversion link or console recovery -->
+                        <div v-if="managedUser.info.oauth_provider" class="list-item is-size-6 is-size-6-mobile has-text-grey">
+                            <div class="mb-3 is-flex is-justify-content-space-between">
+                                <div>
+                                    <span class="has-text-weight-bold">{{ $t('heading.password') }}</span>
+                                </div>
+                                <div v-if="!managedUser.info.is_admin">
+                                    <div class="tags ml-3 is-right">
+                                        <button type="button" class="button tag is-pulled-right" :class="mode == 'dark' ? 'is-dark has-background-link' : 'is-white'" @click="createConversionLink" :title="$t('tooltip.get_conversion_link')">
+                                            {{ $t('label.get_conversion_link') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="is-size-7 is-size-7-mobile">
+                                <span v-if="managedUser.info.is_admin" class="notification is-warning is-block">
+                                    {{ $t('message.sso_admin_recovery_help') }} (<a id="lnkSsoDocs" class="is-link" tabindex="0" :href="$2fauth.urls.ssoConversionDocUrl" target="_blank">
+                                        {{ $t('link.sso_documentation') }}
+                                    </a>)
+                                </span>
+                                <template v-else>
+                                    <span class="is-block block">{{ $t('message.sso_conversion_help') }}</span>
+                                    <span class="is-block block has-text-danger">{{ $t('message.sso_conversion_link_warning') }}</span>
+                                </template>
+                                <div v-if="!managedUser.info.is_admin && conversionLink" class="notification is-warning">
+                                    <span class="is-block mb-2">{{ $t('message.sso_conversion_link_help', { hours: conversionLinkValidity }) }}</span>
+                                    <div class="row">
+                                        <div class="field">
+                                            <div class="control is-expanded has-icons-right">
+                                                <input class="input is-small" type="text" readonly :value="conversionLink" @focus="$event.target.select()" />
+                                                <span class="icon is-small is-right is-clickable" :class="mode == 'dark' ? 'has-text-grey-light' : 'has-text-grey-dark'" @click.stop="copyToClipboard(conversionLink)">
+                                                    <LucideCopy :strokeWidth="1"/>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <!-- reset password -->
-                        <div class="list-item is-size-6 is-size-6-mobile has-text-grey">
+                        <div v-else class="list-item is-size-6 is-size-6-mobile has-text-grey">
                             <div class="mb-3 is-flex is-justify-content-space-between">
                                 <div>
                                     <span class="has-text-weight-bold">{{ $t('heading.password') }}</span>

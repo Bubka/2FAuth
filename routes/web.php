@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\PersonalAccessTokenController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Auth\SocialiteController;
+use App\Http\Controllers\Auth\SsoConversionController;
 use App\Http\Controllers\Auth\UserController;
 use App\Http\Controllers\Auth\WebAuthnDeviceLostController;
 use App\Http\Controllers\Auth\WebAuthnLoginController;
@@ -39,6 +40,14 @@ Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmi
     Route::post('user/password/reset', [ResetPasswordController::class, 'reset'])->name('password.reset');
     Route::post('webauthn/login/options', [WebAuthnLoginController::class, 'options'])->name('webauthn.login.options');
     Route::post('webauthn/lost', [WebAuthnDeviceLostController::class, 'sendRecoveryEmail'])->middleware('throttle:10,1')->name('webauthn.lost');
+});
+
+/**
+ * Route turning an SSO account into a local one using a link issued by an administrator.
+ * It must stay available whether SSO is enabled, restricted to SSO only or disabled.
+ */
+Route::group(['middleware' => ['rejectIfDemoMode', 'throttle:10,1', 'forceLogout', 'setLanguage']], function () {
+    Route::post('user/sso/convert', [SsoConversionController::class, 'convert'])->name('user.sso.convert');
 });
 
 /**

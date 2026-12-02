@@ -131,6 +131,14 @@ return [
             'throttle' => 60,
         ],
 
+        // for the conversion of SSO accounts to local accounts (link handed over by an admin)
+        'sso-conversion' => [
+            'provider' => 'users',
+            'table' => 'sso_conversions',
+            'expire' => 60 * 24,
+            'throttle' => 0,
+        ],
+
         // for WebAuthn
         'webauthn' => [
             'provider' => 'users', // The user provider using WebAuthn.

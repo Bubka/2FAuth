@@ -222,6 +222,110 @@ class UserManagerControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_createSsoConversionLink_returns_a_link_that_converts_the_account()
+    {
+        $user = User::factory()->ssoUser()->create(['oauth_id' => '12345']);
+
+        $response = $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $user->id . '/sso-conversion')
+            ->assertOk()
+            ->assertJsonStructure(['link', 'expires_in']);
+
+        $this->assertStringStartsWith(config('app.url'), $response->json('link'));
+        $this->assertStringContainsString('/user/sso/convert?token=', $response->json('link'));
+        $this->assertSame(1, DB::table('sso_conversions')->where('email', $user->email)->count());
+    }
+
+    #[Test]
+    public function test_createSsoConversionLink_replaces_the_previous_link()
+    {
+        $user = User::factory()->ssoUser()->create();
+
+        $this->actingAs($this->admin, 'api-guard')->json('POST', '/api/v1/users/' . $user->id . '/sso-conversion')->assertOk();
+        $this->actingAs($this->admin, 'api-guard')->json('POST', '/api/v1/users/' . $user->id . '/sso-conversion')->assertOk();
+
+        $this->assertSame(1, DB::table('sso_conversions')->count());
+    }
+
+    #[Test]
+    public function test_createSsoConversionLink_replaces_the_previous_link_atomically()
+    {
+        $user              = User::factory()->ssoUser()->create();
+        $transactionLevels = [];
+        // Tests already run inside a transaction
+        $baseLevel = DB::transactionLevel();
+
+        DB::listen(function ($query) use (&$transactionLevels) {
+            if (str_starts_with(strtolower($query->sql), 'delete from "sso_conversions"') || str_starts_with(strtolower($query->sql), 'insert into "sso_conversions"')) {
+                $transactionLevels[] = DB::transactionLevel();
+            }
+        });
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $user->id . '/sso-conversion')
+            ->assertOk();
+
+        $this->assertNotEmpty($transactionLevels);
+        $this->assertGreaterThan($baseLevel, min($transactionLevels));
+    }
+
+    #[Test]
+    public function test_createSsoConversionLink_purges_expired_links()
+    {
+        $user = User::factory()->ssoUser()->create();
+
+        DB::table('sso_conversions')->insert([
+            ['email' => 'stale-expired@example.org', 'token' => 'x', 'created_at' => now()->subDays(2)],
+            ['email' => 'stale-valid@example.org', 'token' => 'y', 'created_at' => now()->subHour()],
+        ]);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $user->id . '/sso-conversion')
+            ->assertOk();
+
+        $this->assertDatabaseMissing('sso_conversions', ['email' => 'stale-expired@example.org']);
+        $this->assertDatabaseHas('sso_conversions', ['email' => 'stale-valid@example.org']);
+        $this->assertDatabaseHas('sso_conversions', ['email' => $user->email]);
+    }
+
+    #[Test]
+    public function test_createSsoConversionLink_flags_a_placeholder_email()
+    {
+        $user = User::factory()->ssoUser()->create(['oauth_id' => '12345', 'email' => '12345@github']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $user->id . '/sso-conversion')
+            ->assertOk()
+            ->assertJsonPath('link', fn ($link) => str_contains($link, 'placeholder=1'));
+    }
+
+    #[Test]
+    public function test_createSsoConversionLink_is_rejected_for_local_and_administrator_accounts()
+    {
+        $local = User::factory()->create();
+        $admin = User::factory()->ssoUser()->administrator()->create();
+
+        foreach ([$local, $admin] as $target) {
+            $this->actingAs($this->admin, 'api-guard')
+                ->json('POST', '/api/v1/users/' . $target->id . '/sso-conversion')
+                ->assertStatus(400)
+                ->assertJsonStructure(['message', 'reason']);
+        }
+
+        $this->assertSame(0, DB::table('sso_conversions')->count());
+    }
+
+    #[Test]
+    public function test_createSsoConversionLink_returns_forbidden_to_non_admin_user()
+    {
+        $sso = User::factory()->ssoUser()->create();
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $sso->id . '/sso-conversion')
+            ->assertForbidden();
+    }
+
+    #[Test]
     public function test_resetPassword_returns_UserManagerResource()
     {
         Notification::fake();
@@ -531,6 +635,53 @@ class UserManagerControllerTest extends FeatureTestCase
         $this->user->refresh();
 
         $this->assertTrue($this->user->isAdministrator());
+    }
+
+    #[Test]
+    public function test_promote_sso_account_returns_forbidden_when_sso_is_disabled() : void
+    {
+        Settings::set('enableSso', false);
+
+        $sso = User::factory()->ssoUser()->create();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $sso->id . '/promote', [
+                'is_admin' => true,
+            ])
+            ->assertForbidden()
+            ->assertJsonStructure(['message']);
+
+        $this->assertFalse($sso->fresh()->isAdministrator());
+    }
+
+    #[Test]
+    public function test_promote_sso_account_succeeds_when_sso_is_enabled() : void
+    {
+        Settings::set('enableSso', true);
+
+        $sso = User::factory()->ssoUser()->create();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $sso->id . '/promote', [
+                'is_admin' => true,
+            ])
+            ->assertOk();
+
+        $this->assertTrue($sso->fresh()->isAdministrator());
+    }
+
+    #[Test]
+    public function test_promote_local_account_succeeds_when_sso_is_disabled() : void
+    {
+        Settings::set('enableSso', false);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/promote', [
+                'is_admin' => true,
+            ])
+            ->assertOk();
+
+        $this->assertTrue($this->user->fresh()->isAdministrator());
     }
 
     #[Test]

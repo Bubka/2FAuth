@@ -69,6 +69,7 @@ return [
     'installDocUrl' => 'https://docs.2fauth.app/getting-started/installation/self-hosted-server/',
     'upgradeDocUrl' => 'https://docs.2fauth.app/getting-started/upgrade/',
     'ssoDocUrl' => 'https://docs.2fauth.app/security/authentication/sso/',
+    'ssoConversionDocUrl' => 'https://docs.2fauth.app/security/authentication/sso/#convert-to-local-account',
     'exportSchemaUrl' => 'https://docs.2fauth.app/usage/migration/#export-schema',
 
     /*

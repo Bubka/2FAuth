@@ -32,20 +32,21 @@ class SinglePageController extends Controller
             return null;
         })->merge(Settings::forVisitor())->toJson();
 
-        $proxyAuth          = config('auth.defaults.guard') === 'reverse-proxy-guard' ? true : false;
-        $proxyLogoutUrl     = config('2fauth.config.proxyLogoutUrl') ? config('2fauth.config.proxyLogoutUrl') : false;
-        $subdir             = config('2fauth.config.appSubdirectory') ? '/' . config('2fauth.config.appSubdirectory') : '';
-        $defaultPreferences = collect(config('2fauth.preferences')); /** @phpstan-ignore-line */
-        $lockedPreferences  = collect(config('2fauth.lockedPreferences')); /** @phpstan-ignore-line */
-        $isDemoApp          = config('2fauth.config.isDemoApp') ? 'true' : 'false';
-        $isTestingApp       = config('2fauth.config.isTestingApp') ? 'true' : 'false';
-        $lang               = App::getLocale();
-        $locales            = collect(config('2fauth.locales'))->toJson(); /** @phpstan-ignore-line */
-        $openidAuth         = config('services.openid.client_secret') ? true : false;
-        $githubAuth         = config('services.github.client_secret') ? true : false;
-        $installDocUrl      = config('2fauth.installDocUrl');
-        $ssoDocUrl          = config('2fauth.ssoDocUrl');
-        $exportSchemaUrl    = config('2fauth.exportSchemaUrl');
+        $proxyAuth           = config('auth.defaults.guard') === 'reverse-proxy-guard' ? true : false;
+        $proxyLogoutUrl      = config('2fauth.config.proxyLogoutUrl') ? config('2fauth.config.proxyLogoutUrl') : false;
+        $subdir              = config('2fauth.config.appSubdirectory') ? '/' . config('2fauth.config.appSubdirectory') : '';
+        $defaultPreferences  = collect(config('2fauth.preferences')); /** @phpstan-ignore-line */
+        $lockedPreferences   = collect(config('2fauth.lockedPreferences')); /** @phpstan-ignore-line */
+        $isDemoApp           = config('2fauth.config.isDemoApp') ? 'true' : 'false';
+        $isTestingApp        = config('2fauth.config.isTestingApp') ? 'true' : 'false';
+        $lang                = App::getLocale();
+        $locales             = collect(config('2fauth.locales'))->toJson(); /** @phpstan-ignore-line */
+        $openidAuth          = config('services.openid.client_secret') ? true : false;
+        $githubAuth          = config('services.github.client_secret') ? true : false;
+        $installDocUrl       = config('2fauth.installDocUrl');
+        $ssoDocUrl           = config('2fauth.ssoDocUrl');
+        $ssoConversionDocUrl = config('2fauth.ssoConversionDocUrl');
+        $exportSchemaUrl     = config('2fauth.exportSchemaUrl');
 
         $viewData = [
             'appSettings' => $settings,
@@ -59,9 +60,10 @@ class SinglePageController extends Controller
                 'subdirectory' => $subdir,
             ])->toJson(),
             'urls' => collect([
-                'installDocUrl'   => $installDocUrl,
-                'ssoDocUrl'       => $ssoDocUrl,
-                'exportSchemaUrl' => $exportSchemaUrl,
+                'installDocUrl'       => $installDocUrl,
+                'ssoDocUrl'           => $ssoDocUrl,
+                'ssoConversionDocUrl' => $ssoConversionDocUrl,
+                'exportSchemaUrl'     => $exportSchemaUrl,
             ]),
             'defaultPreferences' => $defaultPreferences,
             'lockedPreferences'  => $lockedPreferences,

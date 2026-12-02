@@ -6,6 +6,8 @@ use App\Api\v1\Requests\UserManagerPromoteRequest;
 use App\Api\v1\Requests\UserManagerStoreRequest;
 use App\Api\v1\Resources\UserAuthenticationResource;
 use App\Api\v1\Resources\UserManagerResource;
+use App\Facades\Settings;
+use App\Helpers\Helpers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Contracts\Auth\PasswordBroker;
@@ -13,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -95,6 +98,52 @@ class UserManagerController extends Controller
                         'message' => 'bad request',
                         'reason'  => __($response),
                     ], 400);
+    }
+
+    /**
+     * Generate a link letting an SSO user turn its account into a local account
+     *
+     * The admin is in charge of handing the link over to the user.
+     *
+     * @return JsonResponse
+     */
+    public function createSsoConversionLink(Request $request, User $user)
+    {
+        $this->authorize('update', $user);
+
+        // SSO administrators are recovered from the console only
+        if (! $user->isSsoAccount() || $user->isAdministrator()) {
+            Log::notice(sprintf('SSO conversion link for User ID #%s rejected: not a non-admin SSO account', $user->id));
+
+            return response()->json([
+                'message' => 'bad request',
+                'reason'  => __('error.cannot_convert_this_account'),
+            ], 400);
+        }
+
+        // The broker deletes the previous token then inserts the new one: serialize concurrent requests
+        // for the same user to guarantee that a single link stays valid
+        $token = DB::transaction(function () use ($user) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+
+            $broker = Password::broker('sso-conversion');
+            // No scheduled task purges this table: drop the expired links on the fly
+            $broker->getRepository()->deleteExpired();
+
+            return $broker->createToken($user);
+        });
+
+        Log::notice(sprintf('SSO conversion link generated for User ID #%s by User ID #%s', $user->id, $request->user()->id));
+
+        return response()->json([
+            'link' => Helpers::appUrl(route('user.sso.convert', array_filter([
+                'token'       => $token,
+                'email'       => $user->getEmailForPasswordReset(),
+                // The email is a placeholder built from the provider ID when the SSO provider did not give one
+                'placeholder' => strcasecmp($user->email, $user->oauth_id . '@' . $user->oauth_provider) === 0 ? 1 : null,
+            ]), false)),
+            'expires_in' => (int) config('auth.passwords.sso-conversion.expire'),
+        ]);
     }
 
     /**
@@ -207,6 +256,16 @@ class UserManagerController extends Controller
     public function promote(UserManagerPromoteRequest $request, User $user)
     {
         $this->authorize('promote', $user);
+
+        // An SSO account has no local password while SSO is disabled: it would become an administrator
+        // with no way to sign in except the console
+        if ($request->validated('is_admin') && ! $user->isAdministrator() && $user->isSsoAccount() && ! Settings::get('enableSso')) {
+            Log::notice(sprintf('Promotion of SSO User ID #%s rejected while SSO is disabled', $user->id));
+
+            return response()->json([
+                'message' => __('error.cannot_promote_sso_account_while_sso_disabled'),
+            ], 403);
+        }
 
         if ($user->promoteToAdministrator($request->validated('is_admin'))) {
             $user->save();

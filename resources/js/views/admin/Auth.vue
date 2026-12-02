@@ -58,6 +58,17 @@
     }
 
     /**
+     * Saves the enableSso setting. The backend also turns SSO only off when SSO is disabled
+     */
+    async function saveEnableSso(value) {
+        await saveSetting('enableSso', value)
+
+        if (value === false) {
+            appSettings.useSsoOnly = false
+        }
+    }
+
+    /**
      * Saves a setting on the backend
      */
     async function saveSetting(setting, value) {
@@ -93,7 +104,7 @@
                 <form>
                     <h4 class="title is-4">{{ $t('heading.single_sign_on') }}</h4>
                     <!-- enable SSO -->
-                    <FormCheckbox v-model="appSettings.enableSso" @update:model-value="val => saveSetting('enableSso', val)" fieldName="enableSso" label="field.enable_sso" help="field.enable_sso.help" />
+                    <FormCheckbox v-model="appSettings.enableSso" @update:model-value="val => saveEnableSso(val)" fieldName="enableSso" label="field.enable_sso" help="field.enable_sso.help" />
                         <!-- use SSO only -->
                         <FormCheckbox v-model="appSettings.useSsoOnly" @update:model-value="val => saveSetting('useSsoOnly', val)" fieldName="useSsoOnly" label="field.use_sso_only" help="field.use_sso_only.help" :isDisabled="!appSettings.enableSso" :isIndented="true" />
                         <!-- Allow Pat In SSO Only -->

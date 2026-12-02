@@ -122,6 +122,11 @@ class SettingService
 
         Option::updateOrCreate(['key' => $setting], ['value' => $this->replaceBoolean($value)]);
 
+        // "SSO only" makes no sense without SSO and would keep restricting non-admin users
+        if ($setting === 'enableSso' && ! filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
+            Option::updateOrCreate(['key' => 'useSsoOnly'], ['value' => $this->replaceBoolean(false)]);
+        }
+
         if ($setting === 'enableAllUsersSharingScope' && $previousAllUsersScopeSetting === false && (bool) $value === true) {
             $deletedRows = $this->reconcileAllUsersAndUserScopes();
 

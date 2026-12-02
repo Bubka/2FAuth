@@ -474,4 +474,15 @@ class SettingServiceTest extends FeatureTestCase
             'id' => $userShare->id,
         ]);
     }
+
+    #[Test]
+    public function test_disabling_sso_also_disables_sso_only()
+    {
+        Settings::set('enableSso', true);
+        Settings::set('useSsoOnly', true);
+
+        Settings::set('enableSso', false);
+
+        $this->assertFalse((bool) Settings::get('useSsoOnly'));
+    }
 }
