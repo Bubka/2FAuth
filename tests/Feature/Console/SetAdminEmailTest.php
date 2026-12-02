@@ -2,7 +2,8 @@
 
 namespace Tests\Feature\Console;
 
-use App\Console\Commands\SetUserEmail;
+use App\Console\Commands\SetAdminEmail;
+use App\Facades\Settings;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -10,20 +11,40 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\FeatureTestCase;
 
-#[CoversClass(SetUserEmail::class)]
-class SetUserEmailTest extends FeatureTestCase
+#[CoversClass(SetAdminEmail::class)]
+class SetAdminEmailTest extends FeatureTestCase
 {
     private const NEW_EMAIL = 'recovered@example.org';
+
+    protected function setUp() : void
+    {
+        parent::setUp();
+
+        Settings::set('enableSso', false);
+    }
 
     #[Test]
     public function test_command_sets_the_email_of_an_sso_administrator_found_by_id()
     {
         $user = User::factory()->ssoUser()->administrator()->create(['email' => '12345@github']);
 
-        $this->artisan('2fauth:set-user-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
+        $this->artisan('2fauth:set-admin-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
             ->assertSuccessful();
 
         $this->assertSame(self::NEW_EMAIL, $user->fresh()->email);
+    }
+
+    #[Test]
+    public function test_command_fails_when_sso_is_enabled()
+    {
+        Settings::set('enableSso', true);
+
+        $user = User::factory()->ssoUser()->administrator()->create(['email' => '12345@github']);
+
+        $this->artisan('2fauth:set-admin-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
+            ->assertFailed();
+
+        $this->assertSame('12345@github', $user->fresh()->email);
     }
 
     #[Test]
@@ -31,7 +52,7 @@ class SetUserEmailTest extends FeatureTestCase
     {
         $user = User::factory()->ssoUser()->administrator()->create(['email' => 'Old@example.org']);
 
-        $this->artisan('2fauth:set-user-email', ['user' => 'OLD@example.org', 'email' => self::NEW_EMAIL])
+        $this->artisan('2fauth:set-admin-email', ['user' => 'OLD@example.org', 'email' => self::NEW_EMAIL])
             ->assertSuccessful();
 
         $this->assertSame(self::NEW_EMAIL, $user->fresh()->email);
@@ -42,7 +63,7 @@ class SetUserEmailTest extends FeatureTestCase
     {
         $user = User::factory()->ssoUser()->create(['email' => '12345@github']);
 
-        $this->artisan('2fauth:set-user-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
+        $this->artisan('2fauth:set-admin-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
             ->assertFailed();
 
         $this->assertSame('12345@github', $user->fresh()->email);
@@ -53,7 +74,7 @@ class SetUserEmailTest extends FeatureTestCase
     {
         $user = User::factory()->administrator()->create();
 
-        $this->artisan('2fauth:set-user-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
+        $this->artisan('2fauth:set-admin-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
             ->assertFailed();
 
         $this->assertNotSame(self::NEW_EMAIL, $user->fresh()->email);
@@ -65,7 +86,7 @@ class SetUserEmailTest extends FeatureTestCase
         $user = User::factory()->ssoUser()->administrator()->create();
         Password::broker()->createToken($user);
 
-        $this->artisan('2fauth:set-user-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
+        $this->artisan('2fauth:set-admin-email', ['user' => $user->id, 'email' => self::NEW_EMAIL])
             ->assertSuccessful();
 
         $this->assertSame(0, DB::table(config('auth.passwords.users.table'))->count());
@@ -74,7 +95,7 @@ class SetUserEmailTest extends FeatureTestCase
     #[Test]
     public function test_command_fails_with_unknown_user()
     {
-        $this->artisan('2fauth:set-user-email', ['user' => 9999, 'email' => self::NEW_EMAIL])
+        $this->artisan('2fauth:set-admin-email', ['user' => 9999, 'email' => self::NEW_EMAIL])
             ->assertFailed();
     }
 
@@ -83,7 +104,7 @@ class SetUserEmailTest extends FeatureTestCase
     {
         $user = User::factory()->ssoUser()->administrator()->create();
 
-        $this->artisan('2fauth:set-user-email', ['user' => $user->id, 'email' => 'not-an-email'])
+        $this->artisan('2fauth:set-admin-email', ['user' => $user->id, 'email' => 'not-an-email'])
             ->assertFailed();
 
         $this->assertSame($user->email, $user->fresh()->email);
@@ -95,7 +116,7 @@ class SetUserEmailTest extends FeatureTestCase
         $user    = User::factory()->ssoUser()->administrator()->create();
         $another = User::factory()->create();
 
-        $this->artisan('2fauth:set-user-email', ['user' => $user->id, 'email' => $another->email])
+        $this->artisan('2fauth:set-admin-email', ['user' => $user->id, 'email' => $another->email])
             ->assertFailed();
 
         $this->assertNotSame($another->email, $user->fresh()->email);

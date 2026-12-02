@@ -1554,12 +1554,12 @@ class TwoFAccountControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_transfer_ownership_from_former_sso_user_expects_password_when_sso_is_disabled()
+    public function test_transfer_ownership_from_sso_administrator_expects_password_when_sso_is_disabled()
     {
         Settings::set('enableSharing', true);
         Settings::set('enableSso', false);
 
-        $ssoUser = User::factory()->ssoUser()->create();
+        $ssoUser = User::factory()->ssoUser()->administrator()->create();
         $twofaccountToTransfer = TwoFAccount::factory()
             ->for($ssoUser)
             ->create();

@@ -109,6 +109,19 @@ class WebAuthnRecoveryControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_recover_is_rejected_for_sso_account()
+    {
+        $this->user->update(['oauth_provider' => 'github']);
+
+        $this->json('POST', '/webauthn/recover', [
+            'token'    => self::ACTUAL_TOKEN_VALUE,
+            'email'    => $this->user->email,
+            'password' => UserFactory::USER_PASSWORD,
+        ])
+            ->assertStatus(401);
+    }
+
+    #[Test]
     public function test_recover_returns_validation_error_when_no_user_exists()
     {
         $this->json('POST', '/webauthn/recover', [

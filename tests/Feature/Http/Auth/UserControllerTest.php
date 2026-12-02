@@ -202,11 +202,11 @@ class UserControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_update_user_of_former_sso_account_returns_success_when_sso_is_disabled()
+    public function test_update_user_of_sso_administrator_returns_success_when_sso_is_disabled()
     {
         Settings::set('enableSso', false);
 
-        $user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $user = User::factory()->administrator()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
 
         $this->actingAs($user, 'web-guard')
             ->json('PUT', '/user', [

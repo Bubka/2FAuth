@@ -37,6 +37,11 @@ class WebAuthnRecoveryController extends Controller
         $response = $broker->reset(
             $credentials,
             function ($user) use ($request) {
+                // The recovery restores the email+password login: not for accounts barred from using a password
+                if ($user->isPasswordUsageForbidden()) {
+                    throw new AuthenticationException;
+                }
+
                 // At this time, the WebAuthnUserProvider is already registered in the Laravel Service Container,
                 // with a password_fallback value set using the useWebauthnOnly user setting (see AuthServiceProvider.php).
                 // To ensure user login with email+pwd credentials, we replace the registered WebAuthnUserProvider instance

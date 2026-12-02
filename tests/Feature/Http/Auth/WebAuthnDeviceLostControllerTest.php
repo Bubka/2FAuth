@@ -59,6 +59,19 @@ class WebAuthnDeviceLostControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_send_recovery_email_sends_nothing_to_sso_account()
+    {
+        Notification::fake();
+
+        $sso = User::factory()->ssoUser()->create();
+
+        $this->json('POST', '/webauthn/lost', ['email' => $sso->email])
+            ->assertStatus(200);
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
     public function test_send_recovery_email_returns_same_response_for_unknown_email()
     {
         Notification::fake();

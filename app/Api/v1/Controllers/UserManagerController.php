@@ -54,7 +54,7 @@ class UserManagerController extends Controller
         $this->authorize('update', $user);
 
         // No link would be sent to this account, so do not replace its password either
-        if ($user->isPasswordUsageForbidden()) {
+        if ($user->isSsoAccount()) {
             Log::notice(sprintf('Password reset for User ID #%s rejected: local password is not allowed for SSO accounts', $user->id));
 
             return response()->json([

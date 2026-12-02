@@ -128,11 +128,12 @@ class ResetPasswordControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_reset_password_of_sso_account_succeeds_when_allowed()
+    public function test_reset_password_of_non_admin_sso_account_is_rejected_when_sso_is_disabled()
     {
-        Settings::set('allowPasswordForSsoAccounts', true);
+        Settings::set('enableSso', false);
 
-        $this->user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $this->user = User::factory()->ssoUser()->create();
+        $oldHash    = $this->user->password;
         $token      = Password::broker()->createToken($this->user);
 
         $this->json('POST', '/user/password/reset', [
@@ -140,17 +141,33 @@ class ResetPasswordControllerTest extends FeatureTestCase
             'password'              => 'newpassword',
             'password_confirmation' => 'newpassword',
             'token'                 => $token,
-        ])->assertOk();
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['email']);
 
-        $this->assertTrue(Hash::check('newpassword', $this->user->fresh()->password));
+        $this->assertSame($oldHash, $this->user->fresh()->password);
     }
 
     #[Test]
-    public function test_reset_password_of_sso_account_succeeds_when_sso_is_disabled()
+    public function test_reset_password_of_sso_administrator_is_rejected_when_sso_is_enabled()
+    {
+        $this->user = User::factory()->ssoUser()->administrator()->create();
+        $token      = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])->assertStatus(422);
+    }
+
+    #[Test]
+    public function test_reset_password_of_sso_administrator_succeeds_when_sso_is_disabled()
     {
         Settings::set('enableSso', false);
 
-        $this->user = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $this->user = User::factory()->ssoUser()->administrator()->create();
         $token      = Password::broker()->createToken($this->user);
 
         $this->json('POST', '/user/password/reset', [

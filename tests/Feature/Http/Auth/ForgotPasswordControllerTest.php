@@ -125,16 +125,16 @@ class ForgotPasswordControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_submit_email_password_request_for_sso_account_sends_mail_when_allowed()
+    public function test_submit_email_password_request_for_sso_administrator_sends_no_mail_when_sso_is_disabled()
     {
         Notification::fake();
-        Settings::set('allowPasswordForSsoAccounts', true);
+        Settings::set('enableSso', false);
 
-        $sso = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $sso = User::factory()->ssoUser()->administrator()->create();
 
         $this->json('POST', '/user/password/lost', ['email' => $sso->email])->assertStatus(200);
 
-        Notification::assertSentTo($sso, ResetPassword::class);
+        Notification::assertNotSentTo($sso, ResetPassword::class);
     }
 
     #[Test]

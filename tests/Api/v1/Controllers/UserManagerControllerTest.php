@@ -205,18 +205,20 @@ class UserManagerControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_resetPassword_of_former_sso_account_succeeds_when_sso_is_disabled()
+    public function test_resetPassword_of_sso_account_returns_error_when_sso_is_disabled()
     {
         Notification::fake();
         Settings::set('enableSso', false);
 
-        $user = User::factory()->ssoUser()->create();
+        $user        = User::factory()->ssoUser()->administrator()->create();
+        $oldPassword = $user->password;
 
         $this->actingAs($this->admin, 'api-guard')
             ->json('PATCH', '/api/v1/users/' . $user->id . '/password/reset')
-            ->assertOk();
+            ->assertStatus(400);
 
-        Notification::assertSentTo($user, ResetPassword::class);
+        $this->assertSame($oldPassword, $user->fresh()->password);
+        Notification::assertNothingSent();
     }
 
     #[Test]

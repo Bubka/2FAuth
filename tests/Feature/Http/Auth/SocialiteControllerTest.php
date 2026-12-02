@@ -191,6 +191,19 @@ class SocialiteControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_callback_discards_the_local_password_of_an_existing_user()
+    {
+        $oldHash = User::where('oauth_id', self::USER_OAUTH_ID)->first()->password;
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($this->socialiteUser);
+
+        $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $this->assertNotSame($oldHash, User::where('oauth_id', self::USER_OAUTH_ID)->first()->password);
+    }
+
+    #[Test]
     public function test_callback_updates_username_with_fallback_value()
     {
         $socialiteUpdatedUser        = new \Laravel\Socialite\Two\User;

@@ -118,26 +118,36 @@ class LoginTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_sso_account_can_login_with_password_when_allowed()
+    public function test_non_admin_sso_account_cannot_login_with_password_when_sso_is_disabled()
     {
-        Notification::fake();
-        Settings::set('allowPasswordForSsoAccounts', true);
+        Settings::set('enableSso', false);
 
-        $sso = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $sso = User::factory()->ssoUser()->create();
 
         $this->json('POST', '/user/login', [
             'email'    => $sso->email,
             'password' => self::PASSWORD,
-        ])->assertOk();
+        ])->assertUnauthorized();
     }
 
     #[Test]
-    public function test_sso_account_can_login_with_password_when_sso_is_disabled()
+    public function test_admin_sso_account_cannot_login_with_password_when_sso_is_enabled()
+    {
+        $sso = User::factory()->ssoUser()->administrator()->create();
+
+        $this->json('POST', '/user/login', [
+            'email'    => $sso->email,
+            'password' => self::PASSWORD,
+        ])->assertUnauthorized();
+    }
+
+    #[Test]
+    public function test_admin_sso_account_can_login_with_password_when_sso_is_disabled()
     {
         Notification::fake();
         Settings::set('enableSso', false);
 
-        $sso = User::factory()->create(['oauth_provider' => 'github', 'oauth_id' => 'foo']);
+        $sso = User::factory()->ssoUser()->administrator()->create();
 
         $this->json('POST', '/user/login', [
             'email'    => $sso->email,

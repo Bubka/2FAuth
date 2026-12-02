@@ -8,7 +8,6 @@ use App\Models\User;
 use Database\Factories\UserFactory;
 use Illuminate\Support\Facades\Config;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\FeatureTestCase;
 
@@ -133,15 +132,13 @@ class PasswordControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    #[DataProvider('passwordAllowedForSsoAccountProvider')]
-    public function test_update_pwd_of_oauth_user_succeeds_when_password_usage_is_permitted(string $setting, bool $value)
+    public function test_update_pwd_of_sso_administrator_succeeds_when_sso_is_disabled()
     {
-        Settings::set($setting, $value);
+        Settings::set('enableSso', false);
 
-        $this->user = User::factory()->create([
-            'password'       => self::PASSWORD,
-            'oauth_id'       => '12345',
-            'oauth_provider' => 'github',
+        $this->user = User::factory()->ssoUser()->administrator()->create([
+            'password' => self::PASSWORD,
+            'oauth_id' => '12345',
         ]);
 
         $this->actingAs($this->user, 'web-guard')
@@ -153,11 +150,22 @@ class PasswordControllerTest extends FeatureTestCase
             ->assertOk();
     }
 
-    public static function passwordAllowedForSsoAccountProvider() : array
+    #[Test]
+    public function test_update_pwd_of_non_admin_sso_user_is_rejected_when_sso_is_disabled()
     {
-        return [
-            'option enabled' => ['allowPasswordForSsoAccounts', true],
-            'sso disabled'   => ['enableSso', false],
-        ];
+        Settings::set('enableSso', false);
+
+        $this->user = User::factory()->ssoUser()->create([
+            'password' => self::PASSWORD,
+            'oauth_id' => '12345',
+        ]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PATCH', '/user/password', [
+                'currentPassword'       => self::PASSWORD,
+                'password'              => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])
+            ->assertStatus(400);
     }
 }

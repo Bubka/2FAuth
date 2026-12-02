@@ -95,6 +95,8 @@ class SocialiteController extends Controller
                 } else {
                     $user->email        = $socialiteEmail;
                     $user->name         = $socialiteName;
+                    // Discard any password set while SSO was disabled (see 2fauth:reset-admin-password)
+                    $user->password     = Hash::make(Str::random());
                     $user->last_seen_at = Carbon::now()->format('Y-m-d H:i:s');
 
                     $user->save();

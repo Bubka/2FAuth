@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-class SetUserEmail extends Command
+class SetAdminEmail extends Command
 {
     use ResolvesUser;
 
@@ -18,32 +18,23 @@ class SetUserEmail extends Command
      *
      * @var string
      */
-    protected $signature = '2fauth:set-user-email {user : The ID or the current email of the user} {email : The new email address}';
+    protected $signature = '2fauth:set-admin-email {user : The ID or the current email of the administrator} {email : The new email address}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Set the email address of a user, to let him receive a password reset email';
+    protected $description = 'Set the email address of an SSO administrator while SSO is disabled, so he can sign in with a password again';
 
     /**
      * Execute the console command.
      */
     public function handle() : int
     {
-        $user = $this->resolveUser($this->argument('user'));
+        $user = $this->resolveRecoverableAdministrator($this->argument('user'));
 
         if (! $user) {
-            $this->error('User not found');
-
-            return self::FAILURE;
-        }
-
-        // Restricted to SSO administrators: they are the only ones who cannot recover access by themselves
-        if (! $user->isAdministrator() || blank($user->oauth_provider)) {
-            $this->error('Only administrator accounts linked to an SSO provider can have their email changed with this command');
-
             return self::FAILURE;
         }
 
@@ -66,10 +57,6 @@ class SetUserEmail extends Command
 
         Log::notice(sprintf('Email of user ID #%s changed using the console', $user->id));
         $this->info(sprintf('Email of user #%s set to %s', $user->id, $user->email));
-
-        if ($user->isManagedBySso()) {
-            $this->warn('This account is managed by an SSO provider: its email will be overwritten by the next SSO sign-in.');
-        }
 
         return self::SUCCESS;
     }

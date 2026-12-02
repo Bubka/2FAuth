@@ -2,6 +2,7 @@
 
 namespace App\Extensions;
 
+use App\Models\User;
 use App\Models\WebAuthnAuthenticatable;
 use Closure;
 use Illuminate\Auth\Passwords\PasswordBroker;
@@ -20,6 +21,10 @@ class WebauthnCredentialBroker extends PasswordBroker
             $user = $this->getUser($credentials);
 
             if (is_null($user) || ! $user instanceof WebAuthnAuthenticatable) {
+                return static::INVALID_USER;
+            }
+
+            if ($user instanceof User && $user->isPasswordUsageForbidden()) {
                 return static::INVALID_USER;
             }
 

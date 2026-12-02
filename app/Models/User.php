@@ -178,31 +178,36 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     }
 
     /**
-     * Say if the account is managed by an SSO provider that is currently enabled.
+     * Say if the account has been created through an SSO provider.
      */
-    public function isManagedBySso() : bool
+    public function isSsoAccount() : bool
     {
-        return filled($this->oauth_provider) && Settings::get('enableSso');
+        return filled($this->oauth_provider);
     }
 
     /**
-     * Say if the user is barred from using a local password (reset, email+password login)
-     * because the account is managed by an SSO provider and the admin does not allow it.
+     * Say if the user is barred from using a local password (reset, email+password login).
+     *
+     * SSO accounts never get a local password, except SSO administrators when SSO is disabled:
+     * this is their only way back in, using a reset token generated from the console.
      */
     public function isPasswordUsageForbidden() : bool
     {
-        return $this->isManagedBySso() && ! Settings::get('allowPasswordForSsoAccounts');
+        return $this->isSsoAccount() && ! ($this->isAdministrator() && ! Settings::get('enableSso'));
     }
 
     /**
      * Send the password reset notification.
+     *
+     * Reset links are never emailed to SSO accounts: the SSO provider is in charge of
+     * authenticating them and the email address they hold may be stale.
      *
      * @param  string  $token
      * @return void
      */
     public function sendPasswordResetNotification($token)
     {
-        if ($this->isPasswordUsageForbidden()) {
+        if ($this->isSsoAccount()) {
             Log::notice(sprintf('Password reset link not sent to user ID #%s: local password is not allowed for SSO accounts', $this->id));
 
             return;
