@@ -189,14 +189,6 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     }
 
     /**
-     * Say if the account has been created through an SSO provider.
-     */
-    public function isSsoAccount() : bool
-    {
-        return filled($this->oauth_provider);
-    }
-
-    /**
      * Say if the user is barred from using a local password (reset, email+password login).
      *
      * SSO accounts never get a local password, except SSO administrators when SSO is disabled:
