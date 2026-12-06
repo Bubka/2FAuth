@@ -94,29 +94,50 @@ class RemoteUserProviderTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_user_is_set_from_proxy_headers_even_if_name_is_long()
+    public function test_user_is_set_from_proxy_headers_when_name_has_the_max_length()
     {
         Config::set('auth.auth_proxy_headers.user', 'HTTP_REMOTE_USER');
-        Config::set('auth.auth_proxy_headers.email', 'HTTP_REMOTE_EMAIL');
 
         $this->app['auth']->shouldUse('reverse-proxy-guard');
 
-        $name      = str_pad('john', 300, '_');
-        $inDbName  = substr($name, 0, 191);
-        $inDbEmail = substr($name, 0, 184) . '@remote';
+        $name = str_pad('john', RemoteUserProvider::MAX_NAME_LENGTH, '_');
 
         $this->json('GET', '/api/v1/groups', [], [
             'HTTP_REMOTE_USER' => $name,
         ]);
         $this->assertAuthenticated('reverse-proxy-guard');
 
-        $user = $this->app->make('auth')->guard('reverse-proxy-guard')->user();
-
-        $this->assertEquals($inDbName, $user->name);
-        $this->assertEquals($inDbEmail, $user->email);
         $this->assertDatabaseHas('users', [
-            'name'  => $inDbName,
-            'email' => $inDbEmail,
+            'name'  => $name,
+            'email' => $name . '@remote',
+        ]);
+    }
+
+    #[Test]
+    public function test_user_is_not_set_from_proxy_headers_when_name_is_too_long()
+    {
+        Config::set('auth.auth_proxy_headers.user', 'HTTP_REMOTE_USER');
+        Config::set('auth.auth_proxy_headers.email', 'HTTP_REMOTE_EMAIL');
+
+        $victimName = str_pad('john', RemoteUserProvider::MAX_NAME_LENGTH, '_');
+        $dbUser     = User::factory()->create([
+            'name'  => $victimName,
+            'email' => self::USER_EMAIL,
+        ]);
+
+        $this->app['auth']->shouldUse('reverse-proxy-guard');
+
+        $this->json('GET', '/api/v1/groups', [], [
+            'HTTP_REMOTE_USER'  => $victimName . '-suffix',
+            'HTTP_REMOTE_EMAIL' => 'attacker@example.com',
+        ]);
+
+        $this->assertGuest('reverse-proxy-guard');
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('users', [
+            'id'    => $dbUser->id,
+            'name'  => $victimName,
+            'email' => self::USER_EMAIL,
         ]);
     }
 

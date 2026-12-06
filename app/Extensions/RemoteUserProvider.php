@@ -20,6 +20,11 @@ class RemoteUserProvider implements UserProvider
     const FAKE_REMOTE_DOMAIN = '@remote';
 
     /**
+     * Maximum length (in bytes) of a remote user id.
+     */
+    const MAX_NAME_LENGTH = 191;
+
+    /**
      * The currently authenticated user.
      *
      * @var User|null
@@ -31,8 +36,15 @@ class RemoteUserProvider implements UserProvider
      */
     public function retrieveById($identifier)
     {
-        // We don't know the id length so we trim it to prevent to long strings in DB
-        $name  = substr($identifier['id'], 0, 191);
+        // Truncating a remote id would make distinct remote identities resolve to the same local user,
+        // so an id that does not fit in the name column is rejected.
+        if (strlen($identifier['id']) > self::MAX_NAME_LENGTH) {
+            Log::warning(sprintf('Reverse proxy authentication rejected: the remote user id is too long (%d bytes, %d allowed).', strlen($identifier['id']), self::MAX_NAME_LENGTH));
+
+            return null;
+        }
+
+        $name  = $identifier['id'];
         $email = null;
 
         $user = User::where('name', $name)->first();
@@ -96,7 +108,7 @@ class RemoteUserProvider implements UserProvider
      */
     protected function fakeRemoteEmail(mixed $id)
     {
-        return substr($id, 0, 184) . self::FAKE_REMOTE_DOMAIN;
+        return $id . self::FAKE_REMOTE_DOMAIN;
     }
 
     /**
