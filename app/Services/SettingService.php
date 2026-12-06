@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class SettingService
@@ -118,6 +119,13 @@ class SettingService
 
         if ($setting === 'storeIconsInDatabase') {
             StoreIconsInDatabaseSettingChanged::dispatch($value);
+        }
+
+        if ($setting === 'enforceEmailVerification' && filter_var($value, FILTER_VALIDATE_BOOLEAN)
+            && in_array(config('mail.default'), ['log', 'array'])) {
+            throw ValidationException::withMessages([
+                'value' => 'Configurez un envoi de mail réel avant d\'activer la vérification.',
+            ]);
         }
 
         Option::updateOrCreate(['key' => $setting], ['value' => $this->replaceBoolean($value)]);
