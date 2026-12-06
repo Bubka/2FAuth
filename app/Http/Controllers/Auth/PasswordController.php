@@ -41,6 +41,7 @@ class PasswordController extends Controller
 
             // Any pending reset token must not outlive the password rotation
             Password::broker()->deleteToken($user);
+            $user->emailChangeRequest()->delete();
             Log::info(sprintf('Password of user ID #%s updated', $user->id));
         }
 

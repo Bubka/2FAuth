@@ -1,5 +1,6 @@
 <script setup>
     import tabs from './tabs'
+    import UnverifiedBlock from '@/components/UnverifiedBlock.vue'
     import userService from '@/services/userService'
     import iconService from '@/services/iconService'
     import { useUserStore } from '@/stores/user'
@@ -273,6 +274,7 @@
                     </aside>
                 </div>
                 <form>
+                    <UnverifiedBlock v-if="!user.isVerified" />
                     <!-- <input type="hidden" name="isReady" id="isReady" :value="isReady" /> -->
                     <!-- user preferences -->
                     <div class="block">

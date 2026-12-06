@@ -34,47 +34,49 @@ Route::group(['middleware' => ['auth:api-guard', 'rejectPatIfNotAllowed']], func
     Route::get('user/preferences/{preferenceName}', [UserController::class, 'showPreference'])->name('user.preferences.show');
     Route::get('user/preferences', [UserController::class, 'allPreferences'])->name('user.preferences.all');
     Route::put('user/preferences/{preferenceName}', [UserController::class, 'setPreference'])->name('user.preferences.set');
-
-    Route::delete('twofaccounts', [TwoFAccountController::class, 'batchDestroy'])->name('twofaccounts.batchDestroy');
-    Route::patch('twofaccounts/withdraw', [TwoFAccountController::class, 'withdraw'])->name('twofaccounts.withdraw');
-    Route::post('twofaccounts/reorder', [TwoFAccountController::class, 'reorder'])->name('twofaccounts.reorder');
-    Route::post('twofaccounts/migration', [TwoFAccountController::class, 'migrate'])->name('twofaccounts.migrate');
-    Route::post('twofaccounts/preview', [TwoFAccountController::class, 'preview'])->name('twofaccounts.preview');
-    Route::get('twofaccounts/export', [TwoFAccountController::class, 'export'])->name('twofaccounts.export');
-    Route::get('twofaccounts/{twofaccount}/qrcode', [QrCodeController::class, 'show'])->name('twofaccounts.show.qrcode');
-    Route::get('twofaccounts/count', [TwoFAccountController::class, 'count'])->name('twofaccounts.count');
-    Route::get('twofaccounts/{twofaccount}/otp-logs', [TwoFAccountController::class, 'otpLogs'])->name('twofaccounts.show.otpLogs');
-    Route::patch('twofaccounts/{twofaccount}/favorite', [TwoFAccountController::class, 'favorite'])->name('twofaccounts.favorite');
-    Route::get('twofaccounts/{id}/otp', [TwoFAccountController::class, 'otp'])->where('id', '[0-9]+')->name('twofaccounts.show.otp');
-    Route::post('twofaccounts/otp', [TwoFAccountController::class, 'otp'])->name('twofaccounts.otp');
-    Route::middleware('rejectIfShareDisabled')->group(function () {
-        Route::patch('twofaccounts/{twofaccount}/owner', [TwoFAccountController::class, 'transferOwnership'])->name('twofaccounts.transferOwnership')->middleware(['throttle:6,1']);
-        Route::get('twofaccounts/{twofaccount}/shares', [TwoFAccountShareController::class, 'index'])->name('twofaccounts.shares.index');
-        Route::post('twofaccounts/{twofaccount}/shares', [TwoFAccountShareController::class, 'store'])->name('twofaccounts.shares.store');
-        Route::delete('twofaccounts/{twofaccount}/shares', [TwoFAccountShareController::class, 'destroyAll'])->name('twofaccounts.shares.destroyAll');
-        Route::post('twofaccounts/{twofaccount}/shares/all', [TwoFAccountShareController::class, 'shareAll'])
-            ->name('twofaccounts.shares.shareAll')
-            ->middleware('rejectIfAllUsersSharingScopeDisabled');
-        Route::delete('twofaccounts/{twofaccount}/shares/{user}', [TwoFAccountShareController::class, 'destroy'])->name('twofaccounts.shares.destroy');
-        Route::get('twofaccounts/{twofaccount}/recipients', [TwoFAccountShareController::class, 'recipients'])->name('twofaccounts.shares.recipients');
-    });
-    Route::apiResource('twofaccounts', TwoFAccountController::class);
-
-    Route::get('groups/{group}/twofaccounts', [GroupController::class, 'accounts'])->name('groups.show.twofaccounts');
-    Route::post('groups/{group}/assign', [GroupController::class, 'assignAccounts'])->name('groups.assign.twofaccounts');
-    Route::post('groups/reorder', [GroupController::class, 'reorder'])->name('groups.reorder');
-    Route::apiResource('groups', GroupController::class);
-
-    Route::post('qrcode/decode', [QrCodeController::class, 'decode'])->name('qrcode.decode');
-
-    Route::get('icons/packs', [IconController::class, 'iconPacks'])->name('icons.iconPacks');
-    Route::post('icons/default', [IconController::class, 'fetch'])->name('icons.fetch');
-    Route::post('icons', [IconController::class, 'upload'])->name('icons.upload');
-    Route::delete('icons/{icon}', [IconController::class, 'delete'])->name('icons.delete');
-
+    
     // Feature flags
     Route::get('features', [FeatureFlagController::class, 'index'])->name('features.index');
     Route::get('features/{feature}', [FeatureFlagController::class, 'show'])->name('features.show');
+
+    Route::middleware('verified')->group(function () {
+        Route::delete('twofaccounts', [TwoFAccountController::class, 'batchDestroy'])->name('twofaccounts.batchDestroy');
+        Route::patch('twofaccounts/withdraw', [TwoFAccountController::class, 'withdraw'])->name('twofaccounts.withdraw');
+        Route::post('twofaccounts/reorder', [TwoFAccountController::class, 'reorder'])->name('twofaccounts.reorder');
+        Route::post('twofaccounts/migration', [TwoFAccountController::class, 'migrate'])->name('twofaccounts.migrate');
+        Route::post('twofaccounts/preview', [TwoFAccountController::class, 'preview'])->name('twofaccounts.preview');
+        Route::get('twofaccounts/export', [TwoFAccountController::class, 'export'])->name('twofaccounts.export');
+        Route::get('twofaccounts/{twofaccount}/qrcode', [QrCodeController::class, 'show'])->name('twofaccounts.show.qrcode');
+        Route::get('twofaccounts/count', [TwoFAccountController::class, 'count'])->name('twofaccounts.count');
+        Route::get('twofaccounts/{twofaccount}/otp-logs', [TwoFAccountController::class, 'otpLogs'])->name('twofaccounts.show.otpLogs');
+        Route::patch('twofaccounts/{twofaccount}/favorite', [TwoFAccountController::class, 'favorite'])->name('twofaccounts.favorite');
+        Route::get('twofaccounts/{id}/otp', [TwoFAccountController::class, 'otp'])->where('id', '[0-9]+')->name('twofaccounts.show.otp');
+        Route::post('twofaccounts/otp', [TwoFAccountController::class, 'otp'])->name('twofaccounts.otp');
+        Route::middleware('rejectIfShareDisabled')->group(function () {
+            Route::patch('twofaccounts/{twofaccount}/owner', [TwoFAccountController::class, 'transferOwnership'])->name('twofaccounts.transferOwnership')->middleware(['throttle:6,1']);
+            Route::get('twofaccounts/{twofaccount}/shares', [TwoFAccountShareController::class, 'index'])->name('twofaccounts.shares.index');
+            Route::post('twofaccounts/{twofaccount}/shares', [TwoFAccountShareController::class, 'store'])->name('twofaccounts.shares.store');
+            Route::delete('twofaccounts/{twofaccount}/shares', [TwoFAccountShareController::class, 'destroyAll'])->name('twofaccounts.shares.destroyAll');
+            Route::post('twofaccounts/{twofaccount}/shares/all', [TwoFAccountShareController::class, 'shareAll'])
+                ->name('twofaccounts.shares.shareAll')
+                ->middleware('rejectIfAllUsersSharingScopeDisabled');
+            Route::delete('twofaccounts/{twofaccount}/shares/{user}', [TwoFAccountShareController::class, 'destroy'])->name('twofaccounts.shares.destroy');
+            Route::get('twofaccounts/{twofaccount}/recipients', [TwoFAccountShareController::class, 'recipients'])->name('twofaccounts.shares.recipients');
+        });
+        Route::apiResource('twofaccounts', TwoFAccountController::class);
+    
+        Route::get('groups/{group}/twofaccounts', [GroupController::class, 'accounts'])->name('groups.show.twofaccounts');
+        Route::post('groups/{group}/assign', [GroupController::class, 'assignAccounts'])->name('groups.assign.twofaccounts');
+        Route::post('groups/reorder', [GroupController::class, 'reorder'])->name('groups.reorder');
+        Route::apiResource('groups', GroupController::class);
+    
+        Route::post('qrcode/decode', [QrCodeController::class, 'decode'])->name('qrcode.decode');
+    
+        Route::get('icons/packs', [IconController::class, 'iconPacks'])->name('icons.iconPacks');
+        Route::post('icons/default', [IconController::class, 'fetch'])->name('icons.fetch');
+        Route::post('icons', [IconController::class, 'upload'])->name('icons.upload');
+        Route::delete('icons/{icon}', [IconController::class, 'delete'])->name('icons.delete');
+    });
 });
 
 /**

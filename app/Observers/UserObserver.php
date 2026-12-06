@@ -98,6 +98,9 @@ class UserObserver
         // We flush webauthn credentials & tokens
         Password::broker('webauthn')->deleteToken($user);
         $user->flushCredentials();
+        
+        // A pending email change request is useless without its user
+        DB::table('email_change_requests')->where('user_id', $user->id)->delete();
 
         // And Passport tokens
         Password::broker()->deleteToken($user);

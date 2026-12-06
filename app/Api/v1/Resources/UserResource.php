@@ -5,6 +5,7 @@ namespace App\Api\v1\Resources;
 use App\Facades\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Auth;
  * @property Collection<array-key, mixed> $preferences
  * @property array<string, string> $appSettings
  * @property string $is_admin
+ * @property Carbon|null $email_verified_at
  */
 class UserResource extends JsonResource
 {
@@ -36,6 +38,8 @@ class UserResource extends JsonResource
             'preferences'            => $this->preferences,
             'appSettings'            => Settings::forRegularUser(),
             'is_admin'               => $this->is_admin,
+            'is_verified'            => $this->email_verified_at !== null,
+            'pending_email'          => $this->emailChangeRequest?->email
         ];
     }
 }

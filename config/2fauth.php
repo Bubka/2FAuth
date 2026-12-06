@@ -172,6 +172,7 @@ return [
         'lastRadarScan' => 0,
         'latestRelease' => false,
         'disableRegistration' => false,
+        'enforceEmailVerification' => false,
         'enableSso' => true,
         'useSsoOnly' => false,
         'allowPatWhileSsoOnly' => false,
