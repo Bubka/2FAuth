@@ -8,12 +8,14 @@ use App\Models\Traits\WebAuthnManageCredentials;
 use App\Notifications\ResetPassword;
 use Database\Factories\UserFactory;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\DatabaseNotificationCollection;
@@ -21,6 +23,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laragear\WebAuthn\Models\WebAuthnCredential;
@@ -73,7 +76,7 @@ use Laravel\Passport\Token;
  */
 #[Fillable(['name', 'email', 'password', 'oauth_id', 'oauth_provider'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements HasLocalePreference, OAuthenticatable, WebAuthnAuthenticatable
+class User extends Authenticatable implements HasLocalePreference, OAuthenticatable, WebAuthnAuthenticatable, MustVerifyEmail
 {
     use HasApiTokens, Notifiable;
     use HasAuthenticationLog;
@@ -175,6 +178,14 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
 
         event(new PasswordReset($this));
     }
+    
+    /**
+    * Say if the account has been created through an SSO provider.
+    */
+    public function isSsoAccount() : bool
+    {
+        return filled($this->oauth_provider);
+    }
 
     /**
      * Send the password reset notification.
@@ -185,6 +196,44 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     public function sendPasswordResetNotification($token)
     {
         $this->notify((new ResetPassword($token))->locale($this->preferredLocale() == 'browser' ? App::currentLocale() : $this->preferredLocale()));
+    }
+
+    /**
+     * Say if the user requires its email to be verified
+     */
+    public function requiresEmailVerification() : bool
+    {
+        return Settings::get('enforceEmailVerification')
+            && Auth::getDefaultDriver() !== 'reverse-proxy-guard'
+            && ! $this->isSsoAccount();
+    }
+
+    /**
+     * Send the email verification notification.
+     *
+     * @return void
+     */
+    public function sendEmailVerificationNotification() : void
+    {
+        if ($this->requiresEmailVerification()) {
+            parent::sendEmailVerificationNotification();
+        }
+    }
+
+    /**
+     * Get the email change request of the user.
+     */
+    public function emailChangeRequest() : HasOne
+    {
+        return $this->hasOne(EmailChangeRequest::class);
+    }
+
+    /**
+     * 
+     */
+    public function routeNotificationForMail(mixed $notification = null) : string
+    {
+        return $notification instanceof ConfirmEmailChange ? $notification->newEmail : $this->email;
     }
 
     /**

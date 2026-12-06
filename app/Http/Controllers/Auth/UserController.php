@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UserController extends Controller
 {
@@ -18,7 +19,7 @@ class UserController extends Controller
      *
      * @return UserResource|JsonResponse
      */
-    public function update(UserUpdateRequest $request)
+    public function update(UserUpdateRequest $request, EmailChangeService $emailChangeService)
     {
         $user      = $request->user();
         $validated = $request->validated();
@@ -38,11 +39,24 @@ class UserController extends Controller
         }
 
         if (! config('2fauth.config.isDemoApp')) {
-            $user->update([
-                'name'  => $validated['name'],
-                'email' => $validated['email'],
-            ]);
+            $user->update(['name' => $validated['name']]);
+        
+            if ($validated['email'] !== $user->email) {
+                if ($user->requiresEmailVerification()) {
+                    try {
+                        $emailChangeService->request($user, $validated['email']);
+                    } catch (Throwable $e) {
+                        Log::error($e->getMessage());
+        
+                        return response()->json(['message' => __('error.email_sending_failed')], 424);
+                    }
+                    $emailChangeService->warnCurrentAddress($user, $validated['email']);
+                } else {
+                    $emailChangeService->replace($user, $validated['email'], null);
+                }
+            }
         }
+
         Log::info(sprintf('Account of user ID #%s updated', $user->id));
 
         return new UserResource($user);

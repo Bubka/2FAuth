@@ -6,6 +6,7 @@ use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\CustomCreateFreshApiToken;
 use App\Http\Middleware\EncryptCookies;
+use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\ForceLogout;
 use App\Http\Middleware\KickOutInactiveUser;
@@ -24,6 +25,7 @@ use App\Http\Middleware\RejectPatIfNotAllowed;
 use App\Http\Middleware\SetLanguage;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
+use App\Http\Middleware\ValidateSignature;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
@@ -106,6 +108,7 @@ class Kernel extends HttpKernel
      */
     protected $middlewareAliases = [
         'auth'                                 => Authenticate::class,
+        'verified'                             => EnsureEmailIsVerified::class,
         'admin'                                => AdminOnly::class,
         'rejectIfAuthenticated'                => RejectIfAuthenticated::class,
         'throttle'                             => ThrottleRequests::class,
@@ -121,7 +124,7 @@ class Kernel extends HttpKernel
         'forceLogout'                          => ForceLogout::class,
         'setLanguage'                          => SetLanguage::class,
         // 'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
-        // 'signed' => \App\Http\Middleware\ValidateSignature::class,
+        'signed'                               => ValidateSignature::class,
     ];
 
     /**

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\EmailChangeController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
@@ -19,6 +20,7 @@ use App\Http\Middleware\AddContentSecurityPolicyHeaders;
 use App\Http\Middleware\CustomCreateFreshApiToken;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\SetLanguage;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
@@ -33,26 +35,39 @@ use Illuminate\Support\Facades\Route;
 /**
  * Routes that only work for unauthenticated user (otherwise, the user is logged out)
  */
-Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout', 'setLanguage']], function () {
-    Route::post('user', [RegisterController::class, 'register'])->name('user.register');
-    Route::post('user/password/lost', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:10,1')->name('user.password.lost');
+Route::middleware(['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout'])->group(function () {
     Route::post('user/password/reset', [ResetPasswordController::class, 'reset'])->name('password.reset');
     Route::post('webauthn/login/options', [WebAuthnLoginController::class, 'options'])->name('webauthn.login.options');
-    Route::post('webauthn/lost', [WebAuthnDeviceLostController::class, 'sendRecoveryEmail'])->middleware('throttle:10,1')->name('webauthn.lost');
+    
+    Route::middleware(['throttle:10,1'])->group(function () {
+        Route::post('user/password/lost', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('user.password.lost');
+        Route::post('webauthn/lost', [WebAuthnDeviceLostController::class, 'sendRecoveryEmail'])->name('webauthn.lost');
+        Route::post('webauthn/recover', [WebAuthnRecoveryController::class, 'recover'])->name('webauthn.recover');
+        });
+
+    Route::post('user', [RegisterController::class, 'register'])->name('user.register');
 });
 
-/**
- * Routes that can be requested max 10 times per minute by the same IP
- */
-Route::group(['middleware' => ['rejectIfDemoMode', 'throttle:10,1', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout']], function () {
-    Route::post('webauthn/recover', [WebAuthnRecoveryController::class, 'recover'])->name('webauthn.recover');
-});
+Route::get('user/email/verify', function () {
+    return redirect('/user/unverified');
+})->middleware('auth')->name('verification.notice');
 
+Route::get('user/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+    $request->fulfill();
+ 
+    return redirect('/accounts');
+})->middleware(['auth', 'signed'])->name('verification.verify');
+
+Route::post('user/email/verification-notification', function (Request $request) {
+    $request->user()->sendEmailVerificationNotification();
+ 
+    return back()->with('message', 'Verification link sent!');
+})->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 /**
  * Routes that only work for unauthenticated user (otherwise, the user is logged out)
  * that can be requested max 10 times per minute by the same IP
  */
-Route::group(['middleware' => ['forceLogout', 'throttle:10,1']], function () {
+Route::middleware(['forceLogout', 'throttle:10,1'])->group(function () {
     Route::post('user/login', [LoginController::class, 'login'])->name('user.login')->middleware('rejectIfSsoOnlyAndNotForAdmin');
     Route::post('webauthn/login', [WebAuthnLoginController::class, 'login'])->name('webauthn.login')->middleware('rejectIfSsoOnlyAndNotForAdmin');
 
@@ -64,22 +79,30 @@ Route::group(['middleware' => ['forceLogout', 'throttle:10,1']], function () {
  * Routes protected by an authentication guard but rejected when the reverse-proxy
  * guard is enabled
  */
-Route::group(['middleware' => ['behind-auth', 'rejectIfReverseProxy']], function () {
+Route::middleware(['behind-auth', 'rejectIfReverseProxy'])->group(function () {
     Route::put('user', [UserController::class, 'update'])->name('user.update');
-    Route::patch('user/password', [PasswordController::class, 'update'])->name('user.password.update')->middleware('rejectIfDemoMode');
     Route::get('user/logout', [LoginController::class, 'logout'])->name('user.logout');
-    Route::delete('user', [UserController::class, 'delete'])->name('user.delete')->middleware('rejectIfDemoMode');
+    
+    Route::middleware(['rejectIfDemoMode'])->group(function () {
+        Route::post('user/email-change/confirm', [EmailChangeController::class, 'confirm'])->middleware('throttle:6,1')->name('user.email.confirm');
+        Route::post('user/email-change/resend', [EmailChangeController::class, 'resend'])->middleware('throttle:6,1')->name('user.email.resend');
+        Route::delete('user/email-change', [EmailChangeController::class, 'destroy'])->name('user.email.cancel');
+        Route::patch('user/password', [PasswordController::class, 'update'])->name('user.password.update');
+        Route::delete('user', [UserController::class, 'delete'])->name('user.delete');
+    });
 
-    // Following routes are also forbidden to regular users when "SSO only" is enabled, but using Authorization gates
-    Route::get('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'forUser'])->name('passport.personal.tokens.index');
-    Route::post('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'store'])->name('passport.personal.tokens.store');
-    Route::delete('oauth/personal-access-tokens/{token_id}', [PersonalAccessTokenController::class, 'destroy'])->name('passport.personal.tokens.destroy');
+    Route::middleware(['verified'])->group(function () {
+        // Following routes are also forbidden to regular users when "SSO only" is enabled, but using Authorization gates
+        Route::get('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'forUser'])->name('passport.personal.tokens.index');
+        Route::post('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'store'])->name('passport.personal.tokens.store');
+        Route::delete('oauth/personal-access-tokens/{token_id}', [PersonalAccessTokenController::class, 'destroy'])->name('passport.personal.tokens.destroy');
 
-    Route::post('webauthn/register/options', [WebAuthnRegisterController::class, 'options'])->name('webauthn.register.options');
-    Route::post('webauthn/register', [WebAuthnRegisterController::class, 'register'])->name('webauthn.register');
-    Route::get('webauthn/credentials', [WebAuthnManageController::class, 'index'])->name('webauthn.credentials.index');
-    Route::patch('webauthn/credentials/{credential}/name', [WebAuthnManageController::class, 'rename'])->name('webauthn.credentials.rename');
-    Route::delete('webauthn/credentials/{credential}', [WebAuthnManageController::class, 'delete'])->name('webauthn.credentials.delete');
+        Route::post('webauthn/register/options', [WebAuthnRegisterController::class, 'options'])->name('webauthn.register.options');
+        Route::post('webauthn/register', [WebAuthnRegisterController::class, 'register'])->name('webauthn.register');
+        Route::get('webauthn/credentials', [WebAuthnManageController::class, 'index'])->name('webauthn.credentials.index');
+        Route::patch('webauthn/credentials/{credential}/name', [WebAuthnManageController::class, 'rename'])->name('webauthn.credentials.rename');
+        Route::delete('webauthn/credentials/{credential}', [WebAuthnManageController::class, 'delete'])->name('webauthn.credentials.delete');
+    });
 });
 
 /**

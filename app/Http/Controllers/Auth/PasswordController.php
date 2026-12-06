@@ -37,6 +37,8 @@ class PasswordController extends Controller
             $user->update([
                 'password' => Hash::make($validated['password']),
             ]);
+
+            $user->emailChangeRequest()->delete();
             Log::info(sprintf('Password of user ID #%s updated', $user->id));
         }
 

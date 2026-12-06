@@ -1,6 +1,7 @@
 <script setup>
     import tabs from './tabs'
     import Form from '@/components/formElements/Form'
+    import UnverifiedBlock from '@/components/UnverifiedBlock.vue'
     import userService from '@/services/userService'
     import { useAppSettingsStore } from '@/stores/appSettings'
     import { useNotify, TabBar } from '@2fauth/ui'
@@ -26,11 +27,13 @@
     const visibleTokenId = ref(null)
 
     const isDisabled = computed(() => {
-        return (appSettings.enableSso && appSettings.useSsoOnly && ! appSettings.allowPatWhileSsoOnly) || user.authenticated_by_proxy
+        return (appSettings.enableSso && appSettings.useSsoOnly && ! appSettings.allowPatWhileSsoOnly) || user.authenticated_by_proxy || (appSettings.enableSso && !appSettings.useSsoOnly && !user.isVerified)
     })
 
     onMounted(() => {
-        fetchTokens()
+        if (!isDisabled.value) {
+            fetchTokens()
+        }
     })
 
     const form = reactive(new Form({
@@ -187,12 +190,15 @@
         </template>
         <template #content>
             <FormWrapper>
-                <div v-if="isDisabled && user.oauth_provider" class="notification is-warning has-text-centered">
-                    {{ $t('message.sso_only_x_settings_are_disabled', { auth_method: 'OAuth' }) }}
-                </div>
-                <div v-if="isDisabled && user.authenticated_by_proxy" class="notification is-warning has-text-centered">
-                    {{ $t('message.auth_handled_by_proxy') + ' ' + $t('message.manage_auth_at_proxy_level') }}
-                </div>
+                <template v-if="isDisabled">
+                    <div v-if="user.oauth_provider" class="notification is-warning has-text-centered">
+                        {{ $t('message.sso_only_x_settings_are_disabled', { auth_method: 'OAuth' }) }}
+                    </div>
+                    <div v-else-if="user.authenticated_by_proxy" class="notification is-warning has-text-centered">
+                        {{ $t('message.auth_handled_by_proxy') + ' ' + $t('message.manage_auth_at_proxy_level') }}
+                    </div>
+                    <UnverifiedBlock v-else />
+                </template>
                 <h4 class="title is-4">{{ $t('heading.personal_access_tokens') }}</h4>
                 <div class="is-size-7-mobile">
                     {{ $t('message.token_legend')}}

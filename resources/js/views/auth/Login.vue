@@ -55,6 +55,7 @@
                 authenticated_by_proxy: false,
                 preferences: response.data.preferences,
                 isAdmin: response.data.is_admin,
+                isVerified: response.data.is_verified,
             })
 
             for (const [key, value] of Object.entries(response?.data?.appSettings || {})) {
@@ -90,6 +91,7 @@
                 authenticated_by_proxy: false,
                 preferences: response.data.preferences,
                 isAdmin: response.data.is_admin,
+                isVerified: response.data.is_verified,
             })
 
             for (const [key, value] of Object.entries(response?.data?.appSettings || {})) {
