@@ -43,11 +43,17 @@ class RegisterController extends Controller
 
         $validated = $request->validated();
 
-        event(new Registered($user = app(UserRegistrationService::class)->create([
+        $user = app(UserRegistrationService::class)->create([
             'name'     => $validated['name'],
             'email'    => $validated['email'],
             'password' => Hash::make($validated['password']),
-        ])));
+        ]);
+
+        try {
+            event(new Registered($user));
+        } catch (\Throwable $e) {
+            Log::error($e->getMessage());
+        }
 
         $this->guard()->login($user);
         /**
