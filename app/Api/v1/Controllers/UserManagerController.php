@@ -10,6 +10,7 @@ use App\Facades\Settings;
 use App\Helpers\Helpers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Laravel\Passport\TokenRepository;
+use Throwable;
 
 class UserManagerController extends Controller
 {
@@ -173,6 +175,12 @@ class UserManagerController extends Controller
         }
 
         $user->refresh();
+
+        try {
+            event(new Registered($user));
+        } catch (Throwable $e) {
+            Log::error($e->getMessage());
+        }
 
         return (new UserManagerResource($user))
             ->response()

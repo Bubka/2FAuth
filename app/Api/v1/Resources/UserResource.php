@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
  * @property array<string, string> $appSettings
  * @property string $is_admin
  * @property Carbon|null $email_verified_at
+ * @property \App\Models\EmailChangeRequest|null $emailChangeRequest
  */
 class UserResource extends JsonResource
 {
@@ -38,8 +39,8 @@ class UserResource extends JsonResource
             'preferences'            => $this->preferences,
             'appSettings'            => Settings::forRegularUser(),
             'is_admin'               => $this->is_admin,
-            'is_verified'            => $this->email_verified_at !== null,
-            'pending_email'          => $this->emailChangeRequest?->email
+            'is_verified'            => $this->isEmailVerificationSatisfied(),
+            'pending_email'          => $this->emailChangeRequest?->email,
         ];
     }
 }

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class SsoConversionController extends Controller
 {
@@ -47,10 +48,11 @@ class SsoConversionController extends Controller
                 $ssoBroker->deleteToken($user);
                 Password::broker()->deleteToken($user);
 
-                $user->email          = $email;
-                $user->password       = Hash::make($request->validated('password'));
-                $user->oauth_id       = null;
-                $user->oauth_provider = null;
+                $user->email             = $email;
+                $user->email_verified_at = null;
+                $user->password          = Hash::make($request->validated('password'));
+                $user->oauth_id          = null;
+                $user->oauth_provider    = null;
                 $user->save();
             });
         } catch (UniqueConstraintViolationException) {
@@ -60,6 +62,12 @@ class SsoConversionController extends Controller
         event(new PasswordReset($user));
 
         Log::notice(sprintf('User ID #%s converted to a local account', $user->id));
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (Throwable $e) {
+            Log::error($e->getMessage());
+        }
 
         return response()->json(['message' => __('message.account_converted_to_local')]);
     }
