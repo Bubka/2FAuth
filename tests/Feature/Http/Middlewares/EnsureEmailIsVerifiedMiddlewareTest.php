@@ -18,6 +18,8 @@ use Tests\FeatureTestCase;
 #[CoversClass(EnsureEmailIsVerified::class)]
 class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
 {
+    private const NOT_VERIFIED_MESSAGE = 'Your email address is not verified.';
+
     protected function setUp() : void
     {
         parent::setUp();
@@ -70,21 +72,22 @@ class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
     }
 
     /**
-     * A restricted request is redirected to the verification notice, whatever the kind of client
+     * A restricted request is rejected with a dedicated message, whatever the kind of client.
+     * Other kinds of 403 (e.g. policies) must not be mistaken for it.
      */
     private function assertRestricted(TestResponse $response) : void
     {
-        $response->assertRedirect(route('verification.notice'));
+        $response->assertForbidden()->assertJsonPath('message', self::NOT_VERIFIED_MESSAGE);
     }
 
     private function assertNotRestricted(TestResponse $response) : void
     {
-        $this->assertFalse($response->isRedirect(), 'The request has been redirected to ' . $response->headers->get('Location'));
+        $this->assertNotSame(self::NOT_VERIFIED_MESSAGE, $response->json('message'));
     }
 
     #[Test]
     #[DataProvider('provideRestrictedEndpoints')]
-    public function test_restricted_endpoint_is_redirected_for_unverified_user(string $method, string $url, string $guard)
+    public function test_restricted_endpoint_is_forbidden_to_unverified_user(string $method, string $url, string $guard)
     {
         $user = User::factory()->unverified()->create();
 
