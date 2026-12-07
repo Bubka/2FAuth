@@ -227,7 +227,7 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
      */
     public static function isEmailVerificationEnforced() : bool
     {
-        return (bool) Settings::get('enforceEmailVerification')
+        return (bool) config('2fauth.config.enforceEmailVerification')
             && Auth::getDefaultDriver() !== 'reverse-proxy-guard';
     }
 

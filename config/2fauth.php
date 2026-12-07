@@ -91,6 +91,7 @@ return [
         'otpLogRetentionTime' => envUnlessEmpty('OTP_LOG_RETENTION', 365),
         'contentSecurityPolicy' => envUnlessEmpty('CONTENT_SECURITY_POLICY', true),
         'phpMemoryLimitTempOverride' => envUnlessEmpty('PHP_MEMORY_LIMIT_TEMP_OVERRIDE', 512),
+        'enforceEmailVerification' => envUnlessEmpty('ENFORCE_EMAIL_VERIFICATION', true),
     ],
 
     /*
@@ -172,7 +173,6 @@ return [
         'lastRadarScan' => 0,
         'latestRelease' => false,
         'disableRegistration' => false,
-        'enforceEmailVerification' => false,
         'enableSso' => true,
         'useSsoOnly' => false,
         'allowPatWhileSsoOnly' => false,

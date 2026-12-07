@@ -711,6 +711,20 @@ class UserModelTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_isEmailVerificationEnforced_is_driven_by_the_env_config_only()
+    {
+        $this->assertFalse(User::isEmailVerificationEnforced());
+
+        $this->enforceEmailVerification();
+        $this->assertTrue(User::isEmailVerificationEnforced());
+
+        // A stored app setting of the same name has no effect
+        $this->enforceEmailVerification(false);
+        Settings::set('enforceEmailVerification', true);
+        $this->assertFalse(User::isEmailVerificationEnforced());
+    }
+
+    #[Test]
     public function test_requiresEmailVerification_returns_true_for_a_local_user_when_verification_is_enforced()
     {
         $this->enforceEmailVerification();
