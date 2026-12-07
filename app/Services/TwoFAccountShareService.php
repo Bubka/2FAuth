@@ -155,7 +155,7 @@ class TwoFAccountShareService
         );
 
         if ($share->wasRecentlyCreated) {
-            $recipients = User::where('id', '!=', $owner->id)->orderBy('id')->get();
+            $recipients = User::withSatisfiedEmailVerification()->where('id', '!=', $owner->id)->orderBy('id')->get();
 
             if ($recipients->isNotEmpty()) {
                 event(new TwoFAccountShared($twofaccount, $owner, $recipients, TwoFAccountShare::SCOPE_ALL_USERS));
@@ -183,7 +183,7 @@ class TwoFAccountShareService
             ->delete();
 
         if ($deletedRows > 0 && $actor) {
-            $recipients = User::where('id', '!=', $actor->id)->orderBy('id')->get();
+            $recipients = User::withSatisfiedEmailVerification()->where('id', '!=', $actor->id)->orderBy('id')->get();
 
             if ($recipients->isNotEmpty()) {
                 event(new TwoFAccountShareRevoked($twofaccount, $actor, $recipients, TwoFAccountShare::SCOPE_ALL_USERS));

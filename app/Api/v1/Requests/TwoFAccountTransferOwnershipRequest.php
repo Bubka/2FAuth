@@ -3,6 +3,7 @@
 namespace App\Api\v1\Requests;
 
 use App\Models\TwoFAccount;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -53,6 +54,12 @@ class TwoFAccountTransferOwnershipRequest extends FormRequest
 
             if ((int) $this->input('new_owner_id') === (int) $twofaccount->user_id) {
                 $validator->errors()->add('new_owner_id', __('validation.not_current_owner'));
+            }
+
+            $newOwner = User::find($this->input('new_owner_id'));
+
+            if ($newOwner && ! $newOwner->isEmailVerificationSatisfied()) {
+                $validator->errors()->add('new_owner_id', __('error.recipient_email_not_verified'));
             }
         });
     }

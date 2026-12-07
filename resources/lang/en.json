@@ -95,6 +95,7 @@
     "error.passport_key_permissions": "OAuth key permissions are invalid on the server. Please refer to the 'Upgrading to v8' guide on the 2FAuth documentation site to resolve this issue.",
     "error.qrcode_cannot_be_read": "This QR code is unreadable",
     "error.qrcode_has_invalid_checksum": "QR code has invalid checksum",
+    "error.recipient_email_not_verified": "This user has not verified their email address yet and cannot be a recipient",
     "error.refresh": "Refresh",
     "error.reserved_name_please_choose_something_else": "Reserved name, please choose something else",
     "error.accepted_char_for_group_name": "Please only use letters, numbers, dashes, underscores, spaces or single quotation marks",

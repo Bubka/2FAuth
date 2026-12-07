@@ -70,6 +70,13 @@ class TwoFAccountShareController extends Controller
             ], 422);
         }
 
+        if ($targetUsers->contains(fn (User $targetUser) => ! $targetUser->isEmailVerificationSatisfied())) {
+            return response()->json([
+                'message' => 'bad request',
+                'reason'  => ['user_ids' => __('error.recipient_email_not_verified')],
+            ], 422);
+        }
+
         $results = $this->twoFAccountShareService->shareWithUsers($twofaccount, $request->user(), $targetUsers);
         $created = $results->where('created', true)->count();
 
@@ -111,7 +118,7 @@ class TwoFAccountShareController extends Controller
             $filter = AllowedFilter::partial('nameOrEmail', 'name');
         }
 
-        $users = QueryBuilder::for(User::whereNot('id', $request->user()->id))
+        $users = QueryBuilder::for(User::withSatisfiedEmailVerification()->whereNot('id', $request->user()->id))
             ->allowedFilters($filter)
             ->get();
 

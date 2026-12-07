@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Facades\Settings;
 use App\Models\Traits\HasAuthenticationLog;
 use App\Models\Traits\WebAuthnManageCredentials;
+use App\Notifications\ConfirmEmailChange;
 use App\Notifications\ResetPassword;
+use App\Notifications\VerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -220,13 +222,52 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     }
 
     /**
+     * Say if the app enforces the verification of email addresses.
+     * The reverse-proxy guard is never concerned.
+     */
+    public static function isEmailVerificationEnforced() : bool
+    {
+        return (bool) Settings::get('enforceEmailVerification')
+            && Auth::getDefaultDriver() !== 'reverse-proxy-guard';
+    }
+
+    /**
      * Say if the user requires its email to be verified
      */
     public function requiresEmailVerification() : bool
     {
-        return Settings::get('enforceEmailVerification')
-            && Auth::getDefaultDriver() !== 'reverse-proxy-guard'
-            && ! $this->isSsoAccount();
+        return self::isEmailVerificationEnforced() && ! $this->isSsoAccount();
+    }
+
+    /**
+     * Say if the user is free of any email verification restriction: either its
+     * address is verified or it is not concerned by the verification.
+     */
+    public function isEmailVerificationSatisfied() : bool
+    {
+        return ! $this->requiresEmailVerification() || $this->hasVerifiedEmail();
+    }
+
+    /**
+     * Scope a query to users free of any email verification restriction.
+     * Must stay consistent with isEmailVerificationSatisfied().
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeWithSatisfiedEmailVerification($query)
+    {
+        if (! self::isEmailVerificationEnforced()) {
+            return $query;
+        }
+
+        return $query->where(function ($satisfiedQuery) {
+            $satisfiedQuery
+                ->whereNotNull('email_verified_at')
+                ->orWhere(function ($ssoQuery) {
+                    $ssoQuery->whereNotNull('oauth_provider')->where('oauth_provider', '!=', '');
+                });
+        });
     }
 
     /**
@@ -237,7 +278,7 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     public function sendEmailVerificationNotification() : void
     {
         if ($this->requiresEmailVerification()) {
-            parent::sendEmailVerificationNotification();
+            $this->notify((new VerifyEmail)->locale($this->preferredLocale() == 'browser' ? App::currentLocale() : $this->preferredLocale()));
         }
     }
 
@@ -250,7 +291,8 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     }
 
     /**
-     * 
+     * Route mail notifications to the new address when a confirmation of email change is sent.
+     * Any other mail notification goes to the current address.
      */
     public function routeNotificationForMail(mixed $notification = null) : string
     {

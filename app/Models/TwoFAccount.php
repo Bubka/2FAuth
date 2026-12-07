@@ -278,7 +278,7 @@ class TwoFAccount extends Model
 
         $allUsersSharingScopeEnabled = Settings::get('enableAllUsersSharingScope');
 
-        if ($this->isOwnedBy($user)) {
+        if ($this->isOwnedBy($user) || $this->sharingIsSuspendedFor($user)) {
             return false;
         }
 
@@ -295,6 +295,21 @@ class TwoFAccount extends Model
                 }
             })
             ->exists();
+    }
+
+    /**
+     * Determine whether shares of this account are suspended for the provided user because of
+     * the email verification: neither an unverified user can use a share nor can a share
+     * granted by an unverified owner be used.
+     */
+    private function sharingIsSuspendedFor(User $user) : bool
+    {
+        if (! User::isEmailVerificationEnforced()) {
+            return false;
+        }
+
+        return ! $user->isEmailVerificationSatisfied()
+            || ($this->user !== null && ! $this->user->isEmailVerificationSatisfied());
     }
 
     /**
@@ -327,22 +342,33 @@ class TwoFAccount extends Model
 
         $allUsersSharingScopeEnabled = Settings::get('enableAllUsersSharingScope');
 
+        // Shares are suspended for unverified users and when granted by unverified owners
+        if (User::isEmailVerificationEnforced() && ! $user->isEmailVerificationSatisfied()) {
+            return $query->where('user_id', $user->id);
+        }
+
         return $query->where(function ($visibleQuery) use ($user, $allUsersSharingScopeEnabled) {
             $visibleQuery
                 ->where('user_id', $user->id)
-                ->orWhereHas('shares', function ($shareQuery) use ($user, $allUsersSharingScopeEnabled) {
-                    $shareQuery->where(function ($scopeQuery) use ($user, $allUsersSharingScopeEnabled) {
-                        $scopeQuery
-                            ->where(function ($userScopeQuery) use ($user) {
-                                $userScopeQuery
-                                    ->where('scope', TwoFAccountShare::SCOPE_USER)
-                                    ->where('shared_with_user_id', $user->id);
-                            });
+                ->orWhere(function ($sharedQuery) use ($user, $allUsersSharingScopeEnabled) {
+                    $sharedQuery->whereHas('shares', function ($shareQuery) use ($user, $allUsersSharingScopeEnabled) {
+                        $shareQuery->where(function ($scopeQuery) use ($user, $allUsersSharingScopeEnabled) {
+                            $scopeQuery
+                                ->where(function ($userScopeQuery) use ($user) {
+                                    $userScopeQuery
+                                        ->where('scope', TwoFAccountShare::SCOPE_USER)
+                                        ->where('shared_with_user_id', $user->id);
+                                });
 
-                        if ($allUsersSharingScopeEnabled) {
-                            $scopeQuery->orWhere('scope', TwoFAccountShare::SCOPE_ALL_USERS);
-                        }
+                            if ($allUsersSharingScopeEnabled) {
+                                $scopeQuery->orWhere('scope', TwoFAccountShare::SCOPE_ALL_USERS);
+                            }
+                        });
                     });
+
+                    if (User::isEmailVerificationEnforced()) {
+                        $sharedQuery->whereHas('user', fn ($ownerQuery) => $ownerQuery->withSatisfiedEmailVerification());
+                    }
                 });
         });
     }
