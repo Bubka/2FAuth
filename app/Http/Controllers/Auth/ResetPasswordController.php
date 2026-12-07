@@ -25,6 +25,7 @@ class ResetPasswordController extends Controller
 
     use ResetsPasswords {
         reset as protected laravelUiReset;
+        resetPassword as protected laravelUiResetPassword;
     }
 
     /**
@@ -45,5 +46,22 @@ class ResetPasswordController extends Controller
         }
 
         return $this->laravelUiReset($request);
+    }
+
+    /**
+     * Reset the given user's password. The reset link having been received at the
+     * address of the account, this address is now known as valid.
+     *
+     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
+     * @param  string  $password
+     * @return void
+     */
+    protected function resetPassword($user, $password)
+    {
+        $this->laravelUiResetPassword($user, $password);
+
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+        }
     }
 }
