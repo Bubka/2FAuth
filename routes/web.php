@@ -44,14 +44,12 @@ Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnly', 'forceLogo
 Route::middleware(['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout'])->group(function () {
     Route::post('user/password/reset', [ResetPasswordController::class, 'reset'])->name('password.reset');
     Route::post('webauthn/login/options', [WebAuthnLoginController::class, 'options'])->name('webauthn.login.options');
-    
+
     Route::middleware(['throttle:10,1'])->group(function () {
         Route::post('user/password/lost', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('user.password.lost');
         Route::post('webauthn/lost', [WebAuthnDeviceLostController::class, 'sendRecoveryEmail'])->name('webauthn.lost');
         Route::post('webauthn/recover', [WebAuthnRecoveryController::class, 'recover'])->name('webauthn.recover');
-        });
-
-    Route::post('user', [RegisterController::class, 'register'])->name('user.register');
+    });
 });
 
 /**
@@ -66,7 +64,7 @@ Route::group(['middleware' => ['rejectIfDemoMode', 'throttle:10,1', 'forceLogout
  * Routes used by the email verification process
  */
 Route::get('user/email/verify', function () {
-    return redirect('/user/unverified');
+    return redirect('/user/verify');
 })->middleware('auth')->name('verification.notice');
 
 Route::get('user/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
@@ -94,7 +92,7 @@ Route::middleware(['forceLogout', 'throttle:10,1'])->group(function () {
  * guard is enabled
  */
 Route::middleware(['behind-auth', 'rejectIfReverseProxy'])->group(function () {
-    Route::put('user', [UserController::class, 'update'])->name('user.update');
+    Route::put('user', [UserController::class, 'update'])->middleware('throttle:10,1')->name('user.update');
     Route::get('user/logout', [LoginController::class, 'logout'])->name('user.logout');
     
     Route::middleware(['rejectIfDemoMode'])->group(function () {
