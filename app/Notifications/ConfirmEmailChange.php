@@ -13,7 +13,7 @@ class ConfirmEmailChange extends Notification
         public readonly string $newEmail,
         private readonly string $token
     ) {}
-    
+
     /**
      * Get the notification's channels.
      */

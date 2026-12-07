@@ -7,8 +7,13 @@ use Illuminate\Notifications\Notification;
 
 class EmailChangeRequested extends Notification
 {
-    public function __construct(private readonly string $newEmail) {}
-    
+    private readonly string $newEmail;
+
+    public function __construct(string $newEmail)
+    {
+        $this->newEmail = $newEmail;
+    }
+
     /**
      * Get the notification's channels.
      */
