@@ -62,6 +62,11 @@ export const useGroups = defineStore('groups', () => {
         const age = Math.floor(Date.now() - fetchedOn.value)
         const isNotFresh = age > 2000
 
+        if (!user.emailVerificationSatisfied) {
+            items.value = []
+            return
+        }
+        
         if (isNotFresh) {
             fetchedOn.value = Date.now()
 

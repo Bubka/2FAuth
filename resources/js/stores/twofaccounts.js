@@ -142,11 +142,16 @@ export const useTwofaccounts = defineStore('twofaccounts', {
             // We do not want to fetch fresh data multiple times in the same 2s timespan
             const age = Math.floor(Date.now() - this.fetchedOn)
             const isOutOfAge = age > 2000
+            const user = useUserStore()
 
+            if (! user.emailVerificationSatisfied) {
+                this.items = []
+                return
+            }
             if (isOutOfAge || force) {
                 this.fetchedOn = Date.now()
 
-                await twofaccountService.getAll(! useUserStore().preferences.getOtpOnRequest).then(response => {
+                await twofaccountService.getAll(! user.preferences.getOtpOnRequest).then(response => {
                     // Defines if the store was up-to-date with the backend
                     if (force) {
                         this.backendWasNewer = response.data.length !== this.items.length
