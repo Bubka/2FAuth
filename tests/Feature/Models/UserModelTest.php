@@ -8,17 +8,24 @@ use App\Models\AuthLog;
 use App\Models\Group;
 use App\Models\TwoFAccount;
 use App\Models\TwoFAccountShare;
+use App\Listeners\DeleteEmailChangeRequest;
+use App\Models\EmailChangeRequest;
 use App\Models\User;
+use App\Notifications\ConfirmEmailChange;
+use App\Notifications\EmailChangeRequested;
+use App\Notifications\VerifyEmail;
 use App\Observers\UserObserver;
 use Database\Factories\AuthLogFactory;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Data\EmailVerificationTestData;
 use Tests\Data\OtpTestData;
 use Tests\FeatureTestCase;
 
@@ -27,6 +34,7 @@ use Tests\FeatureTestCase;
  */
 #[CoversClass(User::class)]
 #[CoversClass(UserObserver::class)]
+#[CoversClass(DeleteEmailChangeRequest::class)]
 class UserModelTest extends FeatureTestCase
 {
     #[Test]
@@ -691,5 +699,143 @@ class UserModelTest extends FeatureTestCase
         $previousLoginIp = $user->previousLoginIp();
 
         $this->assertNull($previousLoginIp);
+    }
+
+    #[Test]
+    public function test_requiresEmailVerification_returns_false_when_verification_is_not_enforced()
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->assertFalse($user->requiresEmailVerification());
+        $this->assertTrue($user->isEmailVerificationSatisfied());
+    }
+
+    #[Test]
+    public function test_requiresEmailVerification_returns_true_for_a_local_user_when_verification_is_enforced()
+    {
+        $this->enforceEmailVerification();
+
+        $this->assertTrue(User::factory()->create()->requiresEmailVerification());
+    }
+
+    #[Test]
+    public function test_requiresEmailVerification_returns_false_for_an_sso_user()
+    {
+        $this->enforceEmailVerification();
+
+        $this->assertFalse(User::factory()->ssoUser()->unverified()->create()->requiresEmailVerification());
+    }
+
+    #[Test]
+    public function test_requiresEmailVerification_returns_false_with_the_reverse_proxy_guard()
+    {
+        $this->enforceEmailVerification();
+        $this->app['auth']->shouldUse(EmailVerificationTestData::REVERSE_PROXY_GUARD);
+
+        $this->assertFalse(User::factory()->unverified()->create()->requiresEmailVerification());
+        $this->assertFalse(User::isEmailVerificationEnforced());
+    }
+
+    #[Test]
+    public function test_isEmailVerificationSatisfied_depends_on_the_verification_when_enforced()
+    {
+        $this->enforceEmailVerification();
+
+        $this->assertTrue(User::factory()->create()->isEmailVerificationSatisfied());
+        $this->assertFalse(User::factory()->unverified()->create()->isEmailVerificationSatisfied());
+        $this->assertTrue(User::factory()->ssoUser()->unverified()->create()->isEmailVerificationSatisfied());
+    }
+
+    #[Test]
+    public function test_withSatisfiedEmailVerification_scope_is_consistent_with_isEmailVerificationSatisfied()
+    {
+        $this->enforceEmailVerification();
+
+        $verified   = User::factory()->create();
+        $unverified = User::factory()->unverified()->create();
+        $sso        = User::factory()->ssoUser()->unverified()->create();
+
+        $ids = User::withSatisfiedEmailVerification()->pluck('id')->all();
+
+        $this->assertContains($verified->id, $ids);
+        $this->assertContains($sso->id, $ids);
+        $this->assertNotContains($unverified->id, $ids);
+        $this->assertSame(
+            User::all()->filter->isEmailVerificationSatisfied()->pluck('id')->sort()->values()->all(),
+            collect($ids)->sort()->values()->all()
+        );
+    }
+
+    #[Test]
+    public function test_withSatisfiedEmailVerification_scope_returns_everyone_when_verification_is_not_enforced()
+    {
+        User::factory()->create();
+        User::factory()->unverified()->create();
+
+        $this->assertCount(2, User::withSatisfiedEmailVerification()->get());
+    }
+
+    #[Test]
+    public function test_sendEmailVerificationNotification_sends_the_notification_to_a_user_who_requires_it()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+
+        $user->sendEmailVerificationNotification();
+
+        Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    #[Test]
+    public function test_sendEmailVerificationNotification_sends_nothing_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+
+        $user->sendEmailVerificationNotification();
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_routeNotificationForMail_targets_the_new_address_for_an_email_change_confirmation()
+    {
+        $user = User::factory()->create();
+
+        $this->assertSame(
+            EmailVerificationTestData::NEW_EMAIL,
+            $user->routeNotificationFor('mail', new ConfirmEmailChange(EmailVerificationTestData::NEW_EMAIL, EmailVerificationTestData::TOKEN))
+        );
+        $this->assertSame(
+            $user->email,
+            $user->routeNotificationFor('mail', new EmailChangeRequested(EmailVerificationTestData::NEW_EMAIL))
+        );
+        $this->assertSame($user->email, $user->routeNotificationFor('mail'));
+    }
+
+    #[Test]
+    public function test_deleting_a_user_deletes_its_pending_email_change_request()
+    {
+        $user = User::factory()->create();
+        $user->emailChangeRequest()->create(['email' => EmailVerificationTestData::NEW_EMAIL, 'token' => EmailVerificationTestData::TOKEN]);
+
+        $user->delete();
+
+        $this->assertSame(0, EmailChangeRequest::count());
+    }
+
+    #[Test]
+    public function test_a_password_reset_deletes_the_pending_email_change_request()
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $user->emailChangeRequest()->create(['email' => EmailVerificationTestData::NEW_EMAIL, 'token' => EmailVerificationTestData::TOKEN]);
+        $other->emailChangeRequest()->create(['email' => EmailVerificationTestData::OTHER_EMAIL, 'token' => EmailVerificationTestData::TOKEN]);
+
+        event(new PasswordReset($user));
+
+        $this->assertDatabaseMissing('email_change_requests', ['user_id' => $user->id]);
+        $this->assertDatabaseHas('email_change_requests', ['user_id' => $other->id]);
     }
 }

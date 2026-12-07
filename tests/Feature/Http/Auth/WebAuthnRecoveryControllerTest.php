@@ -169,6 +169,36 @@ class WebAuthnRecoveryControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_recover_marks_an_unverified_email_as_verified()
+    {
+        $this->user->forceFill(['email_verified_at' => null])->save();
+
+        $this->json('POST', '/webauthn/recover', [
+            'token'    => self::ACTUAL_TOKEN_VALUE,
+            'email'    => $this->user->email,
+            'password' => UserFactory::USER_PASSWORD,
+        ])
+            ->assertStatus(200);
+
+        $this->assertNotNull($this->user->fresh()->email_verified_at);
+    }
+
+    #[Test]
+    public function test_failed_recover_does_not_verify_the_email()
+    {
+        $this->user->forceFill(['email_verified_at' => null])->save();
+
+        $this->json('POST', '/webauthn/recover', [
+            'token'    => self::ACTUAL_TOKEN_VALUE,
+            'email'    => $this->user->email,
+            'password' => 'bad_password',
+        ])
+            ->assertStatus(401);
+
+        $this->assertNull($this->user->fresh()->email_verified_at);
+    }
+
+    #[Test]
     public function test_revoke_all_credentials_clear_registered_credentials()
     {
         DB::table('webauthn_credentials')->insert([

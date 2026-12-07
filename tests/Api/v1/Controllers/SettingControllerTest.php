@@ -251,6 +251,45 @@ class SettingControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_update_enforceEmailVerification_is_rejected_without_a_real_mail_delivery()
+    {
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PUT', '/api/v1/settings/enforceEmailVerification', ['value' => true])
+            ->assertStatus(422)
+            ->assertJsonValidationErrorFor('value');
+
+        $this->assertFalse(Settings::get('enforceEmailVerification'));
+    }
+
+    #[Test]
+    public function test_update_enforceEmailVerification_is_accepted_with_a_real_mail_delivery()
+    {
+        config(['mail.default' => 'smtp']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PUT', '/api/v1/settings/enforceEmailVerification', ['value' => true])
+            ->assertOk()
+            ->assertExactJson([
+                'key'   => 'enforceEmailVerification',
+                'value' => true,
+            ]);
+
+        $this->assertTrue(Settings::get('enforceEmailVerification'));
+    }
+
+    #[Test]
+    public function test_disabling_enforceEmailVerification_is_always_accepted()
+    {
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PUT', '/api/v1/settings/enforceEmailVerification', ['value' => false])
+            ->assertOk();
+
+        $this->assertFalse(Settings::get('enforceEmailVerification'));
+    }
+
+    #[Test]
     public function test_destroy_user_setting_returns_success()
     {
         Settings::set(self::USER_DEFINED_SETTING, self::USER_DEFINED_SETTING_VALUE);

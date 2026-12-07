@@ -7,6 +7,7 @@ use App\Api\v1\Resources\UserResource;
 use App\Models\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Data\EmailVerificationTestData;
 use Tests\FeatureTestCase;
 
 /**
@@ -49,6 +50,76 @@ class UserControllerTest extends FeatureTestCase
                 'preferences',
                 'appSettings',
             ]);
+    }
+
+    #[Test]
+    public function test_show_returns_verification_state_of_a_verified_user()
+    {
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('GET', '/api/v1/user')
+            ->assertOk()
+            ->assertJsonPath('is_verified', true)
+            ->assertJsonPath('pending_email', null);
+    }
+
+    #[Test]
+    public function test_show_returns_not_verified_for_an_unverified_user_when_verification_is_enforced()
+    {
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user, 'api-guard')
+            ->json('GET', '/api/v1/user')
+            ->assertOk()
+            ->assertJsonPath('is_verified', false);
+    }
+
+    #[Test]
+    public function test_show_returns_verified_for_users_not_concerned_by_the_verification()
+    {
+        $this->enforceEmailVerification();
+        $sso = User::factory()->ssoUser()->unverified()->create();
+
+        $this->actingAs($sso, 'api-guard')
+            ->json('GET', '/api/v1/user')
+            ->assertJsonPath('is_verified', true);
+
+        $this->enforceEmailVerification(false);
+        $unverified = User::factory()->unverified()->create();
+
+        $this->actingAs($unverified, 'api-guard')
+            ->json('GET', '/api/v1/user')
+            ->assertJsonPath('is_verified', true);
+    }
+
+    #[Test]
+    public function test_show_returns_verified_for_an_unverified_user_behind_a_reverse_proxy()
+    {
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+        $this->app['auth']->shouldUse(EmailVerificationTestData::REVERSE_PROXY_GUARD);
+
+        $resource = (new UserResource($user))->toArray(request());
+
+        $this->assertTrue($resource['is_verified']);
+    }
+
+    #[Test]
+    public function test_show_returns_the_pending_email()
+    {
+        $this->user->emailChangeRequest()->create([
+            'email' => EmailVerificationTestData::NEW_EMAIL,
+            'token' => EmailVerificationTestData::TOKEN,
+        ]);
+
+        $response = $this->actingAs($this->user, 'api-guard')
+            ->json('GET', '/api/v1/user')
+            ->assertOk()
+            ->assertJsonPath('pending_email', EmailVerificationTestData::NEW_EMAIL);
+
+        $this->assertStringNotContainsString(EmailVerificationTestData::TOKEN, $response->getContent());
     }
 
     #[Test]

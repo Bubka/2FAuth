@@ -10,6 +10,7 @@ use App\Models\AuthLog;
 use App\Models\TwoFAccount;
 use App\Models\User;
 use App\Notifications\ResetPassword;
+use App\Notifications\VerifyEmail;
 use App\Observers\UserObserver;
 use App\Policies\UserPolicy;
 use Database\Factories\UserFactory;
@@ -414,6 +415,65 @@ class UserManagerControllerTest extends FeatureTestCase
             'name'  => self::USERNAME,
             'email' => self::EMAIL,
         ]);
+    }
+
+    #[Test]
+    public function test_store_sends_a_verification_link_when_verification_is_enforced()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users', [
+                'name'                  => self::USERNAME,
+                'email'                 => self::EMAIL,
+                'password'              => self::PASSWORD,
+                'password_confirmation' => self::PASSWORD,
+                'is_admin'              => false,
+            ])
+            ->assertCreated();
+
+        $user = User::where('email', self::EMAIL)->first();
+
+        $this->assertNull($user->email_verified_at);
+        Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    }
+
+    #[Test]
+    public function test_store_sends_no_verification_link_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users', [
+                'name'                  => self::USERNAME,
+                'email'                 => self::EMAIL,
+                'password'              => self::PASSWORD,
+                'password_confirmation' => self::PASSWORD,
+                'is_admin'              => false,
+            ])
+            ->assertCreated();
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_store_succeeds_even_if_the_verification_mail_cannot_be_sent()
+    {
+        $this->enforceEmailVerification();
+        Notification::shouldReceive('send')->andThrow(new \RuntimeException);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users', [
+                'name'                  => self::USERNAME,
+                'email'                 => self::EMAIL,
+                'password'              => self::PASSWORD,
+                'password_confirmation' => self::PASSWORD,
+                'is_admin'              => false,
+            ])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('users', ['email' => self::EMAIL]);
     }
 
     #[Test]

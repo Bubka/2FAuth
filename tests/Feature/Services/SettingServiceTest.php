@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -484,5 +485,60 @@ class SettingServiceTest extends FeatureTestCase
         Settings::set('enableSso', false);
 
         $this->assertFalse((bool) Settings::get('useSsoOnly'));
+    }
+
+    #[Test]
+    public function test_enforceEmailVerification_is_disabled_by_default()
+    {
+        $this->assertFalse(Settings::get('enforceEmailVerification'));
+    }
+
+    #[Test]
+    #[DataProvider('provideUnsuitableMailers')]
+    public function test_set_enforceEmailVerification_is_refused_without_a_real_mail_delivery(string $mailer)
+    {
+        config(['mail.default' => $mailer]);
+
+        try {
+            Settings::set('enforceEmailVerification', true);
+            $this->fail('A ValidationException was expected');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('value', $e->errors());
+        }
+
+        $this->assertFalse(Settings::get('enforceEmailVerification'));
+        $this->assertFalse(Settings::isEdited('enforceEmailVerification'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideUnsuitableMailers() : array
+    {
+        return [
+            'LOG_MAILER'   => ['log'],
+            'ARRAY_MAILER' => ['array'],
+        ];
+    }
+
+    #[Test]
+    public function test_set_enforceEmailVerification_is_accepted_with_a_real_mail_delivery()
+    {
+        config(['mail.default' => 'smtp']);
+
+        Settings::set('enforceEmailVerification', true);
+
+        $this->assertTrue(Settings::get('enforceEmailVerification'));
+    }
+
+    #[Test]
+    public function test_set_enforceEmailVerification_can_be_disabled_without_a_real_mail_delivery()
+    {
+        $this->enforceEmailVerification();
+        config(['mail.default' => 'log']);
+
+        Settings::set('enforceEmailVerification', false);
+
+        $this->assertFalse(Settings::get('enforceEmailVerification'));
     }
 }

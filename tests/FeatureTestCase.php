@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Facades\Groups;
+use App\Facades\Settings;
 use App\Models\Group;
 use App\Models\TwoFAccount;
 use App\Models\User;
@@ -26,6 +27,19 @@ abstract class FeatureTestCase extends BaseTestCase
     protected function afterRefreshingDatabase()
     {
         //
+    }
+
+    /**
+     * Enforce (or stop enforcing) the email verification.
+     * Enforcement is refused while no real mail delivery is configured, which is the case in tests.
+     */
+    protected function enforceEmailVerification(bool $enforce = true) : void
+    {
+        $mailer = config('mail.default');
+
+        config(['mail.default' => 'smtp']);
+        Settings::set('enforceEmailVerification', $enforce);
+        config(['mail.default' => $mailer]);
     }
 
     /**

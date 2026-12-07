@@ -180,6 +180,128 @@ class TwoFAccountModelTest extends FeatureTestCase
         $this->assertNotContains($allUsersSharedAccount->id, $visibleIds);
     }
 
+    private function shareWithUser(TwoFAccount $twofaccount, User $owner, User $target) : void
+    {
+        TwoFAccountShare::create([
+            'twofaccount_id' => $twofaccount->id,
+            'shared_with_user_id' => $target->id,
+            'scope' => TwoFAccountShare::SCOPE_USER,
+            'created_by_user_id' => $owner->id,
+        ]);
+    }
+
+    #[Test]
+    public function test_shares_are_suspended_for_an_unverified_recipient()
+    {
+        Settings::set('enableSharing', true);
+        $this->enforceEmailVerification();
+
+        $owner = User::factory()->create();
+        $verifiedTarget = User::factory()->create();
+        $unverifiedTarget = User::factory()->unverified()->create();
+        $twofaccount = TwoFAccount::factory()->for($owner)->create();
+        $this->shareWithUser($twofaccount, $owner, $verifiedTarget);
+        $this->shareWithUser($twofaccount, $owner, $unverifiedTarget);
+
+        $this->assertTrue($twofaccount->isSharedWith($verifiedTarget));
+        $this->assertFalse($twofaccount->isSharedWith($unverifiedTarget));
+        $this->assertFalse($twofaccount->canGenerateOtp($unverifiedTarget));
+        $this->assertContains($twofaccount->id, TwoFAccount::visibleTo($verifiedTarget)->pluck('id')->all());
+        $this->assertNotContains($twofaccount->id, TwoFAccount::visibleTo($unverifiedTarget)->pluck('id')->all());
+    }
+
+    #[Test]
+    public function test_shares_are_suspended_when_the_owner_is_unverified()
+    {
+        Settings::set('enableSharing', true);
+        $this->enforceEmailVerification();
+
+        $owner = User::factory()->unverified()->create();
+        $target = User::factory()->create();
+        $twofaccount = TwoFAccount::factory()->for($owner)->create();
+        $this->shareWithUser($twofaccount, $owner, $target);
+
+        $this->assertFalse($twofaccount->isSharedWith($target));
+        $this->assertNotContains($twofaccount->id, TwoFAccount::visibleTo($target)->pluck('id')->all());
+        $this->assertContains($twofaccount->id, TwoFAccount::visibleTo($owner)->pluck('id')->all());
+    }
+
+    #[Test]
+    public function test_shares_are_resumed_once_the_owner_is_verified()
+    {
+        Settings::set('enableSharing', true);
+        $this->enforceEmailVerification();
+
+        $owner = User::factory()->unverified()->create();
+        $target = User::factory()->create();
+        $twofaccount = TwoFAccount::factory()->for($owner)->create();
+        $this->shareWithUser($twofaccount, $owner, $target);
+
+        $owner->markEmailAsVerified();
+
+        $this->assertTrue($twofaccount->fresh()->isSharedWith($target));
+        $this->assertContains($twofaccount->id, TwoFAccount::visibleTo($target)->pluck('id')->all());
+    }
+
+    #[Test]
+    public function test_all_users_scope_shares_are_suspended_for_an_unverified_recipient_or_owner()
+    {
+        Settings::set('enableSharing', true);
+        Settings::set('enableAllUsersSharingScope', true);
+        $this->enforceEmailVerification();
+
+        $owner = User::factory()->create();
+        $unverifiedOwner = User::factory()->unverified()->create();
+        $verifiedTarget = User::factory()->create();
+        $unverifiedTarget = User::factory()->unverified()->create();
+        $account = TwoFAccount::factory()->for($owner)->create();
+        $accountOfUnverifiedOwner = TwoFAccount::factory()->for($unverifiedOwner)->create();
+
+        foreach ([[$account, $owner], [$accountOfUnverifiedOwner, $unverifiedOwner]] as [$twofaccount, $creator]) {
+            TwoFAccountShare::create([
+                'twofaccount_id' => $twofaccount->id,
+                'shared_with_user_id' => null,
+                'scope' => TwoFAccountShare::SCOPE_ALL_USERS,
+                'created_by_user_id' => $creator->id,
+            ]);
+        }
+
+        $this->assertTrue($account->isSharedWith($verifiedTarget));
+        $this->assertFalse($account->isSharedWith($unverifiedTarget));
+        $this->assertFalse($accountOfUnverifiedOwner->isSharedWith($verifiedTarget));
+        $this->assertEquals([$account->id], TwoFAccount::visibleTo($verifiedTarget)->pluck('id')->all());
+        $this->assertEmpty(TwoFAccount::visibleTo($unverifiedTarget)->pluck('id')->all());
+    }
+
+    #[Test]
+    public function test_shares_of_unverified_users_are_not_suspended_when_verification_is_not_enforced()
+    {
+        Settings::set('enableSharing', true);
+
+        $owner = User::factory()->unverified()->create();
+        $target = User::factory()->unverified()->create();
+        $twofaccount = TwoFAccount::factory()->for($owner)->create();
+        $this->shareWithUser($twofaccount, $owner, $target);
+
+        $this->assertTrue($twofaccount->isSharedWith($target));
+        $this->assertContains($twofaccount->id, TwoFAccount::visibleTo($target)->pluck('id')->all());
+    }
+
+    #[Test]
+    public function test_shares_between_sso_users_are_not_suspended()
+    {
+        Settings::set('enableSharing', true);
+        $this->enforceEmailVerification();
+
+        $owner = User::factory()->ssoUser()->unverified()->create();
+        $target = User::factory()->ssoUser()->unverified()->create();
+        $twofaccount = TwoFAccount::factory()->for($owner)->create();
+        $this->shareWithUser($twofaccount, $owner, $target);
+
+        $this->assertTrue($twofaccount->isSharedWith($target));
+        $this->assertContains($twofaccount->id, TwoFAccount::visibleTo($target)->pluck('id')->all());
+    }
+
     #[Test]
     public function test_fill_with_custom_totp_uri_returns_correct_value()
     {

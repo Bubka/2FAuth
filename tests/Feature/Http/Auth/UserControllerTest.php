@@ -7,12 +7,18 @@ use App\Http\Controllers\Auth\UserController;
 use App\Http\Middleware\RejectIfDemoMode;
 use App\Http\Requests\UserUpdateRequest;
 use App\Models\User;
+use App\Notifications\ConfirmEmailChange;
+use App\Notifications\EmailChangeRequested;
 use App\Observers\UserObserver;
 use App\Policies\UserPolicy;
+use App\Services\EmailChangeService;
 use Database\Factories\UserFactory;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Data\EmailVerificationTestData;
 use Tests\FeatureTestCase;
 
 /**
@@ -23,6 +29,7 @@ use Tests\FeatureTestCase;
 #[CoversClass(UserPolicy::class)]
 #[CoversClass(RejectIfDemoMode::class)]
 #[CoversClass(UserUpdateRequest::class)]
+#[CoversClass(EmailChangeService::class)]
 class UserControllerTest extends FeatureTestCase
 {
     /**
@@ -292,5 +299,192 @@ class UserControllerTest extends FeatureTestCase
         $this->assertDatabaseHas('users', [
             'id' => $admin->id,
         ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function updatePayload(string $email = EmailVerificationTestData::NEW_EMAIL) : array
+    {
+        return [
+            'name'     => self::NEW_USERNAME,
+            'email'    => $email,
+            'password' => self::PASSWORD,
+        ];
+    }
+
+    #[Test]
+    public function test_update_email_with_enforced_verification_creates_a_pending_request()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $currentEmail = $this->user->email;
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload())
+            ->assertOk()
+            ->assertJsonFragment([
+                'name'          => self::NEW_USERNAME,
+                'email'         => $currentEmail,
+                'pending_email' => EmailVerificationTestData::NEW_EMAIL,
+            ]);
+
+        $this->assertDatabaseHas('users', ['id' => $this->user->id, 'email' => $currentEmail, 'name' => self::NEW_USERNAME]);
+        $this->assertDatabaseHas('email_change_requests', ['user_id' => $this->user->id, 'email' => EmailVerificationTestData::NEW_EMAIL]);
+        Notification::assertSentToTimes($this->user, ConfirmEmailChange::class, 1);
+    }
+
+    #[Test]
+    public function test_update_email_with_enforced_verification_warns_the_current_address_of_a_verified_account()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload())
+            ->assertOk();
+
+        Notification::assertSentToTimes($this->user, EmailChangeRequested::class, 1);
+    }
+
+    #[Test]
+    public function test_update_email_of_an_unverified_account_does_not_warn_the_current_address()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $this->user->forceFill(['email_verified_at' => null])->save();
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload())
+            ->assertOk();
+
+        Notification::assertSentToTimes($this->user, ConfirmEmailChange::class, 1);
+        Notification::assertNotSentTo($this->user, EmailChangeRequested::class);
+        $this->assertDatabaseHas('email_change_requests', ['user_id' => $this->user->id]);
+    }
+
+    #[Test]
+    public function test_update_email_again_replaces_the_pending_request()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->user, 'web-guard')->json('PUT', '/user', $this->updatePayload())->assertOk();
+        $this->actingAs($this->user, 'web-guard')->json('PUT', '/user', $this->updatePayload(EmailVerificationTestData::OTHER_EMAIL))->assertOk();
+
+        $this->assertDatabaseCount('email_change_requests', 1);
+        $this->assertDatabaseHas('email_change_requests', ['user_id' => $this->user->id, 'email' => EmailVerificationTestData::OTHER_EMAIL]);
+    }
+
+    #[Test]
+    public function test_update_email_with_the_current_address_in_another_case_changes_nothing()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload(strtoupper($this->user->email)))
+            ->assertOk();
+
+        $this->assertDatabaseCount('email_change_requests', 0);
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_update_name_only_with_enforced_verification_creates_no_request()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload($this->user->email))
+            ->assertOk();
+
+        $this->assertDatabaseCount('email_change_requests', 0);
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_update_email_with_an_already_used_address_returns_validation_error()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $other = User::factory()->create();
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload($other->email))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        $this->assertDatabaseCount('email_change_requests', 0);
+    }
+
+    #[Test]
+    public function test_update_email_when_the_mail_cannot_be_sent_returns_failed_dependency_and_keeps_the_request()
+    {
+        $this->enforceEmailVerification();
+        $currentEmail = $this->user->email;
+        Notification::shouldReceive('send')->andThrow(new \RuntimeException);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload())
+            ->assertStatus(424)
+            ->assertJsonStructure(['message']);
+
+        $this->assertDatabaseHas('users', ['id' => $this->user->id, 'email' => $currentEmail]);
+        $this->assertDatabaseHas('email_change_requests', ['user_id' => $this->user->id, 'email' => EmailVerificationTestData::NEW_EMAIL]);
+    }
+
+    #[Test]
+    public function test_update_email_without_enforced_verification_replaces_it_immediately_and_resets_verification()
+    {
+        Notification::fake();
+        $resetToken = Password::broker()->createToken($this->user);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload())
+            ->assertOk()
+            ->assertJsonFragment([
+                'email'         => EmailVerificationTestData::NEW_EMAIL,
+                'is_verified'   => true,
+                'pending_email' => null,
+            ]);
+
+        $user = $this->user->fresh();
+        $this->assertSame(EmailVerificationTestData::NEW_EMAIL, $user->email);
+        $this->assertNull($user->email_verified_at);
+        $this->assertFalse(Password::broker()->tokenExists($user, $resetToken));
+        $this->assertDatabaseCount('email_change_requests', 0);
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_update_email_without_enforced_verification_drops_a_stale_pending_request()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $this->actingAs($this->user, 'web-guard')->json('PUT', '/user', $this->updatePayload())->assertOk();
+        $this->enforceEmailVerification(false);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload(EmailVerificationTestData::OTHER_EMAIL))
+            ->assertOk();
+
+        $this->assertDatabaseCount('email_change_requests', 0);
+        $this->assertSame(EmailVerificationTestData::OTHER_EMAIL, $this->user->fresh()->email);
+    }
+
+    #[Test]
+    public function test_update_is_throttled()
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->actingAs($this->user, 'web-guard')
+                ->json('PUT', '/user', array_merge($this->updatePayload(), ['password' => 'wrongPassword']))
+                ->assertStatus(400);
+        }
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload())
+            ->assertStatus(429);
     }
 }

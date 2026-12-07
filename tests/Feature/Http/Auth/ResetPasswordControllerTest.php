@@ -5,11 +5,13 @@ namespace Tests\Feature\Http\Auth;
 use App\Facades\Settings;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Models\User;
+use App\Services\EmailChangeService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Data\EmailVerificationTestData;
 use Tests\FeatureTestCase;
 
 /**
@@ -178,5 +180,56 @@ class ResetPasswordControllerTest extends FeatureTestCase
         ])->assertOk();
 
         $this->assertTrue(Hash::check('newpassword', $this->user->fresh()->password));
+    }
+
+    #[Test]
+    public function test_reset_password_marks_an_unverified_email_as_verified()
+    {
+        Notification::fake();
+        $this->user = User::factory()->unverified()->create();
+        $token      = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])->assertOk();
+
+        $this->assertNotNull($this->user->fresh()->email_verified_at);
+    }
+
+    #[Test]
+    public function test_failed_reset_password_does_not_verify_the_email()
+    {
+        $this->user = User::factory()->unverified()->create();
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => 'invalid-token',
+        ])->assertStatus(422);
+
+        $this->assertNull($this->user->fresh()->email_verified_at);
+    }
+
+    #[Test]
+    public function test_reset_password_cancels_the_pending_email_change()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $this->user = User::factory()->create();
+        (new EmailChangeService)->request($this->user, EmailVerificationTestData::NEW_EMAIL);
+        $token = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])->assertOk();
+
+        $this->assertDatabaseMissing('email_change_requests', ['user_id' => $this->user->id]);
     }
 }

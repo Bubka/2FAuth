@@ -6,7 +6,9 @@ use App\Facades\Settings;
 use App\Http\Controllers\Auth\SsoConversionController;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -52,6 +54,45 @@ class SsoConversionControllerTest extends FeatureTestCase
         $this->assertSame(self::NEW_EMAIL, $user->email);
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $user->password));
         $this->assertSame(0, DB::table('sso_conversions')->count());
+    }
+
+    #[Test]
+    public function test_convert_resets_the_email_verification_and_sends_a_verification_link()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $this->sso->forceFill(['email_verified_at' => now()])->save();
+        $token = Password::broker('sso-conversion')->createToken($this->sso);
+
+        $this->json('POST', '/user/sso/convert', $this->payload($token))->assertOk();
+
+        $user = $this->sso->fresh();
+        $this->assertNull($user->email_verified_at);
+        Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    #[Test]
+    public function test_convert_sends_no_verification_link_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+        $token = Password::broker('sso-conversion')->createToken($this->sso);
+
+        $this->json('POST', '/user/sso/convert', $this->payload($token))->assertOk();
+
+        Notification::assertNothingSent();
+        $this->assertNull($this->sso->fresh()->email_verified_at);
+    }
+
+    #[Test]
+    public function test_convert_succeeds_even_if_the_verification_mail_cannot_be_sent()
+    {
+        $this->enforceEmailVerification();
+        $token = Password::broker('sso-conversion')->createToken($this->sso);
+        Notification::shouldReceive('send')->andThrow(new \RuntimeException);
+
+        $this->json('POST', '/user/sso/convert', $this->payload($token))->assertOk();
+
+        $this->assertNull($this->sso->fresh()->oauth_provider);
     }
 
     #[Test]

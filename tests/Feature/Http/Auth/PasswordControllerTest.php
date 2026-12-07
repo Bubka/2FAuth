@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Data\EmailVerificationTestData;
 use Tests\FeatureTestCase;
 
 /**
@@ -55,6 +56,44 @@ class PasswordControllerTest extends FeatureTestCase
             ->assertJsonStructure([
                 'message',
             ]);
+    }
+
+    #[Test]
+    public function test_update_cancels_the_pending_email_change()
+    {
+        $this->user->emailChangeRequest()->create([
+            'email' => EmailVerificationTestData::NEW_EMAIL,
+            'token' => EmailVerificationTestData::TOKEN,
+        ]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PATCH', '/user/password', [
+                'currentPassword'       => self::PASSWORD,
+                'password'              => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('email_change_requests', ['user_id' => $this->user->id]);
+    }
+
+    #[Test]
+    public function test_update_with_wrong_current_password_keeps_the_pending_email_change()
+    {
+        $this->user->emailChangeRequest()->create([
+            'email' => EmailVerificationTestData::NEW_EMAIL,
+            'token' => EmailVerificationTestData::TOKEN,
+        ]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PATCH', '/user/password', [
+                'currentPassword'       => 'wrongPassword',
+                'password'              => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])
+            ->assertStatus(400);
+
+        $this->assertDatabaseHas('email_change_requests', ['user_id' => $this->user->id]);
     }
 
     #[Test]

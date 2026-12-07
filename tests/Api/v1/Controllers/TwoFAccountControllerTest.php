@@ -1422,6 +1422,27 @@ class TwoFAccountControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_transfer_ownership_to_an_unverified_user_returns_validation_error()
+    {
+        Settings::set('enableSharing', true);
+        $this->enforceEmailVerification();
+        $unverifiedUser = User::factory()->unverified()->create();
+
+        $this->actingAs($this->anotherUser, 'api-guard')
+            ->json('PATCH', '/api/v1/twofaccounts/' . $this->twofaccountC->id . '/owner', [
+                'new_owner_id' => $unverifiedUser->id,
+                'confirm_password' => self::DEFAULT_USER_PASSWORD,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('new_owner_id');
+
+        $this->assertDatabaseHas('twofaccounts', [
+            'id' => $this->twofaccountC->id,
+            'user_id' => $this->anotherUser->id,
+        ]);
+    }
+
+    #[Test]
     public function test_transfer_ownership_with_invalid_password_returns_unauthorized()
     {
         Settings::set('enableSharing', true);

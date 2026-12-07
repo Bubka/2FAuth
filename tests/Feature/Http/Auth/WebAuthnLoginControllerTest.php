@@ -135,6 +135,20 @@ class WebAuthnLoginControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_webauthn_login_returns_the_email_verification_state()
+    {
+        $this->enforceEmailVerification();
+        $this->user->forceFill(['email_verified_at' => null])->save();
+        $this->createWebauthnCredential(self::CREDENTIAL_ID_ALT, $this->user->id, self::USER_ID_ALT);
+        $this->addWebauthnChallengeToSession();
+
+        $this->json('POST', '/webauthn/login', self::ASSERTION_RESPONSE)
+            ->assertOk()
+            ->assertJsonPath('is_verified', false)
+            ->assertJsonPath('pending_email', null);
+    }
+
+    #[Test]
     public function test_webauthn_login_of_admin_returns_success_even_with_sso_only_enabled()
     {
         Settings::set('useSsoOnly', true);

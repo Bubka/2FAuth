@@ -1051,4 +1051,127 @@ class TwoFAccountShareControllerTest extends FeatureTestCase
             'shared_with_user_id' => null,
         ]);
     }
+
+    #[Test]
+    public function test_store_rejects_an_unverified_recipient_and_creates_nothing() : void
+    {
+        $this->enforceEmailVerification();
+        $unverifiedUser = User::factory()->unverified()->create();
+
+        $this->actingAs($this->owner, 'api-guard')
+            ->json('POST', '/api/v1/twofaccounts/' . $this->twofaccount->id . '/shares', [
+                'user_ids' => [$this->targetUser->id, $unverifiedUser->id],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'bad request')
+            ->assertJsonStructure(['reason' => ['user_ids']]);
+
+        $this->assertDatabaseCount('twofaccount_shares', 0);
+        Event::assertNotDispatched(TwoFAccountShared::class);
+    }
+
+    #[Test]
+    public function test_store_accepts_an_unverified_sso_recipient() : void
+    {
+        $this->enforceEmailVerification();
+        $ssoUser = User::factory()->ssoUser()->unverified()->create();
+
+        $this->actingAs($this->owner, 'api-guard')
+            ->json('POST', '/api/v1/twofaccounts/' . $this->twofaccount->id . '/shares', [
+                'user_ids' => [$ssoUser->id],
+            ])
+            ->assertCreated();
+    }
+
+    #[Test]
+    public function test_store_accepts_an_unverified_recipient_when_verification_is_not_enforced() : void
+    {
+        $unverifiedUser = User::factory()->unverified()->create();
+
+        $this->actingAs($this->owner, 'api-guard')
+            ->json('POST', '/api/v1/twofaccounts/' . $this->twofaccount->id . '/shares', [
+                'user_ids' => [$unverifiedUser->id],
+            ])
+            ->assertCreated();
+    }
+
+    #[Test]
+    public function test_share_all_notifies_verified_users_only() : void
+    {
+        Settings::set('enableAllUsersSharingScope', true);
+        $this->enforceEmailVerification();
+        User::factory()->unverified()->create();
+
+        $this->actingAs($this->owner, 'api-guard')
+            ->json('POST', '/api/v1/twofaccounts/' . $this->twofaccount->id . '/shares/all')
+            ->assertCreated();
+
+        Event::assertDispatched(TwoFAccountShared::class, function (TwoFAccountShared $event) {
+            $recipientIds = $event->recipients->pluck('id')->all();
+            sort($recipientIds);
+
+            return $recipientIds === [$this->targetUser->id, $this->thirdUser->id];
+        });
+
+        Settings::set('enableAllUsersSharingScope', false);
+    }
+
+    #[Test]
+    public function test_recipients_excludes_unverified_users() : void
+    {
+        $this->enforceEmailVerification();
+        $unverifiedUser = User::factory()->unverified()->create(['name' => 'Jack Doe']);
+        $ssoUser = User::factory()->ssoUser()->unverified()->create(['name' => 'Joe Doe']);
+
+        $response = $this->actingAs($this->owner, 'api-guard')
+            ->json('GET', '/api/v1/twofaccounts/' . $this->twofaccount->id . '/recipients?filter[nameOrEmail]=Doe')
+            ->assertOk();
+
+        $ids = collect($response->json())->pluck('id')->all();
+
+        $this->assertContains($this->targetUser->id, $ids);
+        $this->assertContains($ssoUser->id, $ids);
+        $this->assertNotContains($unverifiedUser->id, $ids);
+    }
+
+    #[Test]
+    public function test_recipients_does_not_find_an_unverified_user_by_exact_email() : void
+    {
+        $this->enforceEmailVerification();
+        $unverifiedUser = User::factory()->unverified()->create();
+
+        $this->actingAs($this->owner, 'api-guard')
+            ->json('GET', '/api/v1/twofaccounts/' . $this->twofaccount->id . '/recipients?filter[nameOrEmail]=' . $unverifiedUser->email)
+            ->assertOk()
+            ->assertJsonCount(0);
+    }
+
+    #[Test]
+    public function test_destroy_all_notifies_verified_users_only_when_shared_with_all_users() : void
+    {
+        Settings::set('enableAllUsersSharingScope', true);
+        $this->enforceEmailVerification();
+        User::factory()->unverified()->create();
+
+        TwoFAccountShare::create([
+            'twofaccount_id' => $this->twofaccount->id,
+            'shared_with_user_id' => null,
+            'scope' => TwoFAccountShare::SCOPE_ALL_USERS,
+            'created_by_user_id' => $this->owner->id,
+        ]);
+
+        $this->actingAs($this->owner, 'api-guard')
+            ->json('DELETE', '/api/v1/twofaccounts/' . $this->twofaccount->id . '/shares')
+            ->assertNoContent();
+
+        Event::assertDispatched(TwoFAccountShareRevoked::class, function (TwoFAccountShareRevoked $event) {
+            $recipientIds = $event->recipients->pluck('id')->all();
+            sort($recipientIds);
+
+            return $event->scope === TwoFAccountShare::SCOPE_ALL_USERS
+                && $recipientIds === [$this->targetUser->id, $this->thirdUser->id];
+        });
+
+        Settings::set('enableAllUsersSharingScope', false);
+    }
 }

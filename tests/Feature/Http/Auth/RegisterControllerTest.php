@@ -6,9 +6,11 @@ use App\Facades\Settings;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Requests\UserStoreRequest;
 use App\Models\User;
+use App\Notifications\VerifyEmail;
 use App\Rules\ComplyWithEmailRestrictionPolicy;
 use Database\Factories\UserFactory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\FeatureTestCase;
@@ -262,5 +264,58 @@ class RegisterControllerTest extends FeatureTestCase
             'password_confirmation' => self::PASSWORD,
         ])
             ->assertStatus(422);
+    }
+
+    #[Test]
+    public function test_register_sends_a_verification_link_when_verification_is_enforced()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->json('POST', '/user', [
+            'name'                  => self::USERNAME,
+            'email'                 => self::EMAIL,
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])->assertCreated();
+
+        $user = User::where('email', self::EMAIL)->first();
+
+        $this->assertNull($user->email_verified_at);
+        Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    }
+
+    #[Test]
+    public function test_register_sends_no_verification_link_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+
+        $this->json('POST', '/user', [
+            'name'                  => self::USERNAME,
+            'email'                 => self::EMAIL,
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])->assertCreated();
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_register_succeeds_even_if_the_verification_mail_cannot_be_sent()
+    {
+        $this->enforceEmailVerification();
+        Notification::shouldReceive('send')->andThrow(new \RuntimeException);
+
+        $this->json('POST', '/user', [
+            'name'                  => self::USERNAME,
+            'email'                 => self::EMAIL,
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('email', self::EMAIL)
+            ->assertJsonPath('is_verified', false);
+
+        $this->assertDatabaseHas('users', ['email' => self::EMAIL]);
     }
 }

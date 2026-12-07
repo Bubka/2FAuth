@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Data\EmailVerificationTestData;
 use Tests\FeatureTestCase;
 
 /**
@@ -104,6 +105,48 @@ class LoginTest extends FeatureTestCase
                 'preferences',
                 'appSettings',
             ]);
+    }
+
+    #[Test]
+    public function test_user_login_returns_the_email_verification_state()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $unverified = User::factory()->unverified()->create();
+
+        $this->json('POST', '/user/login', ['email' => $this->user->email, 'password' => self::PASSWORD])
+            ->assertOk()
+            ->assertJsonPath('is_verified', true)
+            ->assertJsonPath('pending_email', null);
+
+        $this->json('POST', '/user/login', ['email' => $unverified->email, 'password' => self::PASSWORD])
+            ->assertOk()
+            ->assertJsonPath('is_verified', false);
+    }
+
+    #[Test]
+    public function test_user_login_considers_an_unverified_user_as_verified_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+        $unverified = User::factory()->unverified()->create();
+
+        $this->json('POST', '/user/login', ['email' => $unverified->email, 'password' => self::PASSWORD])
+            ->assertOk()
+            ->assertJsonPath('is_verified', true);
+    }
+
+    #[Test]
+    public function test_user_login_returns_the_pending_email()
+    {
+        Notification::fake();
+        $this->user->emailChangeRequest()->create([
+            'email' => EmailVerificationTestData::NEW_EMAIL,
+            'token' => EmailVerificationTestData::TOKEN,
+        ]);
+
+        $this->json('POST', '/user/login', ['email' => $this->user->email, 'password' => self::PASSWORD])
+            ->assertOk()
+            ->assertJsonPath('pending_email', EmailVerificationTestData::NEW_EMAIL);
     }
 
     #[Test]
