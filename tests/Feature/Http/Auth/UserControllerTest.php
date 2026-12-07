@@ -446,7 +446,7 @@ class UserControllerTest extends FeatureTestCase
             ->assertOk()
             ->assertJsonFragment([
                 'email'         => EmailVerificationTestData::NEW_EMAIL,
-                'is_verified'   => true,
+                'email_verification_satisfied' => true,
                 'pending_email' => null,
             ]);
 

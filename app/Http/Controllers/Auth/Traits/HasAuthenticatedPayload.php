@@ -13,16 +13,16 @@ trait HasAuthenticatedPayload
     private function authenticatedPayload(string $message, User $user) : mixed
     {
         return [
-            'message'        => $message,
-            'id'             => $user->id,
-            'name'           => $user->name,
-            'email'          => $user->email,
-            'oauth_provider' => $user->oauth_provider,
-            'preferences'    => $user->preferences,
-            'appSettings'    => Settings::forRegularUser(),
-            'is_admin'       => $user->isAdministrator(),
-            'is_verified'    => $user->isEmailVerificationSatisfied(),
-            'pending_email'  => $user->emailChangeRequest?->email,
+            'message'                      => $message,
+            'id'                           => $user->id,
+            'name'                         => $user->name,
+            'email'                        => $user->email,
+            'oauth_provider'               => $user->oauth_provider,
+            'preferences'                  => $user->preferences,
+            'appSettings'                  => Settings::forRegularUser(),
+            'is_admin'                     => $user->isAdministrator(),
+            'email_verification_satisfied' => $user->isEmailVerificationSatisfied(),
+            'pending_email'                => $user->emailChangeRequest?->email,
         ];
     }
 }

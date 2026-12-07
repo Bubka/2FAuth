@@ -55,7 +55,8 @@
                 authenticated_by_proxy: false,
                 preferences: response.data.preferences,
                 isAdmin: response.data.is_admin,
-                isVerified: response.data.is_verified,
+                emailVerificationSatisfied: response.data.email_verification_satisfied,
+                pendingEmail: response.data.pending_email,
             })
 
             for (const [key, value] of Object.entries(response?.data?.appSettings || {})) {
@@ -91,7 +92,8 @@
                 authenticated_by_proxy: false,
                 preferences: response.data.preferences,
                 isAdmin: response.data.is_admin,
-                isVerified: response.data.is_verified,
+                emailVerificationSatisfied: response.data.email_verification_satisfied,
+                pendingEmail: response.data.pending_email,
             })
 
             for (const [key, value] of Object.entries(response?.data?.appSettings || {})) {

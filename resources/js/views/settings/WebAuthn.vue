@@ -26,7 +26,7 @@
 
     // Administrators keep WebAuthn when authentication is restricted to SSO only
     const isDisabled = computed(() => {
-        return (appSettings.enableSso && appSettings.useSsoOnly && ! user.isAdmin) || user.authenticated_by_proxy || (appSettings.enableSso && !appSettings.useSsoOnly && !user.isVerified)
+        return (appSettings.enableSso && appSettings.useSsoOnly && ! user.isAdmin) || user.authenticated_by_proxy || (appSettings.enableSso && !appSettings.useSsoOnly && !user.emailVerificationSatisfied)
     })
     
     onMounted(() => {

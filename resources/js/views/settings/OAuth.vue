@@ -27,7 +27,7 @@
     const visibleTokenId = ref(null)
 
     const isDisabled = computed(() => {
-        return (appSettings.enableSso && appSettings.useSsoOnly && ! appSettings.allowPatWhileSsoOnly) || user.authenticated_by_proxy || (appSettings.enableSso && !appSettings.useSsoOnly && !user.isVerified)
+        return (appSettings.enableSso && appSettings.useSsoOnly && ! appSettings.allowPatWhileSsoOnly) || user.authenticated_by_proxy || (appSettings.enableSso && !appSettings.useSsoOnly && !user.emailVerificationSatisfied)
     })
 
     onMounted(() => {

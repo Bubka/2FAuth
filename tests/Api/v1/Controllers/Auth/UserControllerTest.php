@@ -60,7 +60,7 @@ class UserControllerTest extends FeatureTestCase
         $this->actingAs($this->user, 'api-guard')
             ->json('GET', '/api/v1/user')
             ->assertOk()
-            ->assertJsonPath('is_verified', true)
+            ->assertJsonPath('email_verification_satisfied', true)
             ->assertJsonPath('pending_email', null);
     }
 
@@ -73,7 +73,7 @@ class UserControllerTest extends FeatureTestCase
         $this->actingAs($user, 'api-guard')
             ->json('GET', '/api/v1/user')
             ->assertOk()
-            ->assertJsonPath('is_verified', false);
+            ->assertJsonPath('email_verification_satisfied', false);
     }
 
     #[Test]
@@ -84,14 +84,14 @@ class UserControllerTest extends FeatureTestCase
 
         $this->actingAs($sso, 'api-guard')
             ->json('GET', '/api/v1/user')
-            ->assertJsonPath('is_verified', true);
+            ->assertJsonPath('email_verification_satisfied', true);
 
         $this->enforceEmailVerification(false);
         $unverified = User::factory()->unverified()->create();
 
         $this->actingAs($unverified, 'api-guard')
             ->json('GET', '/api/v1/user')
-            ->assertJsonPath('is_verified', true);
+            ->assertJsonPath('email_verification_satisfied', true);
     }
 
     #[Test]
@@ -103,7 +103,7 @@ class UserControllerTest extends FeatureTestCase
 
         $resource = (new UserResource($user))->toArray(request());
 
-        $this->assertTrue($resource['is_verified']);
+        $this->assertTrue($resource['email_verification_satisfied']);
     }
 
     #[Test]

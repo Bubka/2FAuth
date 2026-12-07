@@ -19,7 +19,8 @@ export const useUserStore = defineStore('user', {
             authenticated_by_proxy: undefined,
             preferences: window.defaultPreferences,
             isAdmin: false,
-            isVerified: false,
+            emailVerificationSatisfied: false,
+            pendingEmail: null,
         }
     },
 

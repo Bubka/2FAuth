@@ -314,7 +314,7 @@ class RegisterControllerTest extends FeatureTestCase
         ])
             ->assertCreated()
             ->assertJsonPath('email', self::EMAIL)
-            ->assertJsonPath('is_verified', false);
+            ->assertJsonPath('email_verification_satisfied', false);
 
         $this->assertDatabaseHas('users', ['email' => self::EMAIL]);
     }

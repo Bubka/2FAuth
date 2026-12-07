@@ -26,7 +26,8 @@
                 email: response.data.email,
                 preferences: response.data.preferences,
                 isAdmin: response.data.is_admin ?? false,
-                isVerified: response.data.is_verified,
+                emailVerificationSatisfied: response.data.email_verification_satisfied,
+                pendingEmail: response.data.pending_email,
             })
             user.applyTheme()
 

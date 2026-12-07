@@ -274,7 +274,7 @@
                     </aside>
                 </div>
                 <form>
-                    <UnverifiedBlock v-if="!user.isVerified" />
+                    <UnverifiedBlock v-if="!user.emailVerificationSatisfied" />
                     <!-- <input type="hidden" name="isReady" id="isReady" :value="isReady" /> -->
                     <!-- user preferences -->
                     <div class="block">

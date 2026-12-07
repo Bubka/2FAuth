@@ -16,7 +16,8 @@ export default async function authGuard({ stores }) {
                 authenticated_by_proxy: currentUser.authenticated_by_proxy,
                 preferences: currentUser.preferences,
                 isAdmin: currentUser.is_admin,
-                isVerified: currentUser.is_verified,
+                emailVerificationSatisfied: currentUser.email_verification_satisfied,
+                pendingEmail: currentUser.pending_email,
             })
 
             for (const [key, value] of Object.entries(currentUser.appSettings || {})) {

@@ -6,37 +6,37 @@ import { useAppSettingsStore } from '@/stores/appSettings'
 import { useNotify } from '@2fauth/ui'
 import { useErrorHandler } from '@2fauth/stores'
 
-import authGuard             from './middlewares/authGuard'
-import adminOnly             from './middlewares/adminOnly'
-import verifiedOnly          from './middlewares/verifiedOnly'
-import ownerOnly             from './middlewares/ownerOnly'
-import starter               from './middlewares/starter'
-import noEmptyError          from './middlewares/noEmptyError'
-import noRegistration        from './middlewares/noRegistration'
-import setReturnTo           from './middlewares/setReturnTo'
-import skipIfAuthProxy       from './middlewares/skipIfAuthProxy'
-import skipIfSharingDisabled from './middlewares/skipIfSharingDisabled'
-import syncAppSettings       from './middlewares/syncAppSettings'
+import authGuard                      from './middlewares/authGuard'
+import adminOnly                      from './middlewares/adminOnly'
+import emailVerificationSatisfiedOnly from './middlewares/emailVerificationSatisfiedOnly'
+import ownerOnly                      from './middlewares/ownerOnly'
+import starter                        from './middlewares/starter'
+import noEmptyError                   from './middlewares/noEmptyError'
+import noRegistration                 from './middlewares/noRegistration'
+import setReturnTo                    from './middlewares/setReturnTo'
+import skipIfAuthProxy                from './middlewares/skipIfAuthProxy'
+import skipIfSharingDisabled          from './middlewares/skipIfSharingDisabled'
+import syncAppSettings                from './middlewares/syncAppSettings'
 
 const router = createRouter({
 	history: createWebHistory(window.appConfig.subdirectory ? window.appConfig.subdirectory : '/'),
 	routes: [
 		{ path: '/start', name: 'start', component: () => import('../views/Start.vue'), meta: { middlewares: [authGuard, syncAppSettings, setReturnTo], watchedByKicker: true } },
-        { path: '/capture', name: 'capture', component: () => import('../views/twofaccounts/Capture.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly, setReturnTo], watchedByKicker: true } },
+        { path: '/capture', name: 'capture', component: () => import('../views/twofaccounts/Capture.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly, setReturnTo], watchedByKicker: true } },
 
-        { path: '/accounts', name: 'accounts', component: () => import('../views/twofaccounts/Accounts.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly, starter, setReturnTo], watchedByKicker: true }, alias: '/' },
-        { path: '/account/create', name: 'createAccount', component: () => import('../views/twofaccounts/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly, setReturnTo], watchedByKicker: true } },
-        { path: '/account/import', name: 'importAccounts', component: () => import('../views/twofaccounts/Import.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly, setReturnTo], watchedByKicker: true } },
-        { path: '/account/:twofaccountId/edit', name: 'editAccount', component: () => import('../views/twofaccounts/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly, ownerOnly, setReturnTo], watchedByKicker: true }, props: true },
-        { path: '/account/:twofaccountId/qrcode', name: 'showQRcode', component: () => import('../views/twofaccounts/QRcode.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly, ownerOnly, setReturnTo], watchedByKicker: true } },
-        { path: '/account/:twofaccountId/sharing', name: 'accountSharing', component: () => import('../views/sharing/AccountSharing.vue'), meta: { middlewares: [authGuard, skipIfSharingDisabled, verifiedOnly, ownerOnly, setReturnTo], watchedByKicker: true }, props: true },
-        { path: '/account/:twofaccountId/share', name: 'shareAccount', component: () => import('../views/sharing/Share.vue'), meta: { middlewares: [authGuard, skipIfSharingDisabled, verifiedOnly, ownerOnly], watchedByKicker: true }, props: true },
-        { path: '/account/:twofaccountId/transfer', name: 'transferOwnership', component: () => import('../views/sharing/TransferOwnership.vue'), meta: { middlewares: [authGuard, skipIfSharingDisabled, verifiedOnly, ownerOnly], watchedByKicker: true }, props: true },
-        { path: '/account/:twofaccountId/otp-logs', name: 'otpLogs', component: () => import('../views/twofaccounts/OtpLogs.vue'), meta: { middlewares: [authGuard, verifiedOnly, ownerOnly], watchedByKicker: true }, props: true },
+        { path: '/accounts', name: 'accounts', component: () => import('../views/twofaccounts/Accounts.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly, starter, setReturnTo], watchedByKicker: true }, alias: '/' },
+        { path: '/account/create', name: 'createAccount', component: () => import('../views/twofaccounts/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly, setReturnTo], watchedByKicker: true } },
+        { path: '/account/import', name: 'importAccounts', component: () => import('../views/twofaccounts/Import.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly, setReturnTo], watchedByKicker: true } },
+        { path: '/account/:twofaccountId/edit', name: 'editAccount', component: () => import('../views/twofaccounts/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly, ownerOnly, setReturnTo], watchedByKicker: true }, props: true },
+        { path: '/account/:twofaccountId/qrcode', name: 'showQRcode', component: () => import('../views/twofaccounts/QRcode.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly, ownerOnly, setReturnTo], watchedByKicker: true } },
+        { path: '/account/:twofaccountId/sharing', name: 'accountSharing', component: () => import('../views/sharing/AccountSharing.vue'), meta: { middlewares: [authGuard, skipIfSharingDisabled, emailVerificationSatisfiedOnly, ownerOnly, setReturnTo], watchedByKicker: true }, props: true },
+        { path: '/account/:twofaccountId/share', name: 'shareAccount', component: () => import('../views/sharing/Share.vue'), meta: { middlewares: [authGuard, skipIfSharingDisabled, emailVerificationSatisfiedOnly, ownerOnly], watchedByKicker: true }, props: true },
+        { path: '/account/:twofaccountId/transfer', name: 'transferOwnership', component: () => import('../views/sharing/TransferOwnership.vue'), meta: { middlewares: [authGuard, skipIfSharingDisabled, emailVerificationSatisfiedOnly, ownerOnly], watchedByKicker: true }, props: true },
+        { path: '/account/:twofaccountId/otp-logs', name: 'otpLogs', component: () => import('../views/twofaccounts/OtpLogs.vue'), meta: { middlewares: [authGuard, emailVerificationSatisfiedOnly, ownerOnly], watchedByKicker: true }, props: true },
 
-        { path: '/groups', name: 'groups', component: () => import('../views/groups/Groups.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly, setReturnTo], watchedByKicker: true }, props: true },
-        { path: '/group/create', name: 'createGroup', component: () => import('../views/groups/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly], watchedByKicker: true } },
-        { path: '/group/:groupId/edit', name: 'editGroup', component: () => import('../views/groups/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, verifiedOnly], watchedByKicker: true }, props: true },
+        { path: '/groups', name: 'groups', component: () => import('../views/groups/Groups.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly, setReturnTo], watchedByKicker: true }, props: true },
+        { path: '/group/create', name: 'createGroup', component: () => import('../views/groups/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly], watchedByKicker: true } },
+        { path: '/group/:groupId/edit', name: 'editGroup', component: () => import('../views/groups/CreateUpdate.vue'), meta: { middlewares: [authGuard, syncAppSettings, emailVerificationSatisfiedOnly], watchedByKicker: true }, props: true },
 
         { path: '/settings/options', name: 'settings.options', component: () => import('../views/settings/Options.vue'), meta: { middlewares: [authGuard, syncAppSettings], watchedByKicker: true, showAbout: true } },
         { path: '/settings/account', name: 'settings.account', component: () => import('../views/settings/Account.vue'), meta: { middlewares: [authGuard, syncAppSettings], watchedByKicker: true, showAbout: true } },

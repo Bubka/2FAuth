@@ -144,7 +144,7 @@ class WebAuthnLoginControllerTest extends FeatureTestCase
 
         $this->json('POST', '/webauthn/login', self::ASSERTION_RESPONSE)
             ->assertOk()
-            ->assertJsonPath('is_verified', false)
+            ->assertJsonPath('email_verification_satisfied', false)
             ->assertJsonPath('pending_email', null);
     }
 

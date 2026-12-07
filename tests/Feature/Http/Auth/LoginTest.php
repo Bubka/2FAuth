@@ -116,12 +116,12 @@ class LoginTest extends FeatureTestCase
 
         $this->json('POST', '/user/login', ['email' => $this->user->email, 'password' => self::PASSWORD])
             ->assertOk()
-            ->assertJsonPath('is_verified', true)
+            ->assertJsonPath('email_verification_satisfied', true)
             ->assertJsonPath('pending_email', null);
 
         $this->json('POST', '/user/login', ['email' => $unverified->email, 'password' => self::PASSWORD])
             ->assertOk()
-            ->assertJsonPath('is_verified', false);
+            ->assertJsonPath('email_verification_satisfied', false);
     }
 
     #[Test]
@@ -132,7 +132,7 @@ class LoginTest extends FeatureTestCase
 
         $this->json('POST', '/user/login', ['email' => $unverified->email, 'password' => self::PASSWORD])
             ->assertOk()
-            ->assertJsonPath('is_verified', true);
+            ->assertJsonPath('email_verification_satisfied', true);
     }
 
     #[Test]

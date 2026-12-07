@@ -135,7 +135,7 @@
                 <div v-if="user.oauth_provider" class="notification is-info has-text-centered">
                     {{ $t('message.account_linked_to_sso_x_provider', { provider: user.oauth_provider }) }}
                 </div>
-                <UnverifiedBlock v-if="!user.isVerified" />
+                <UnverifiedBlock v-if="!user.emailVerificationSatisfied" />
                 <form @submit.prevent="submitProfile" @keydown="formProfile.onKeydown($event)">
                     <div v-if="$2fauth.config.proxyAuth" class="notification is-warning has-text-centered">
                         {{ $t('message.user_account_controlled_by_proxy') + ' ' + $t('message.manage_account_at_proxy_level') }}

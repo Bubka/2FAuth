@@ -17,8 +17,13 @@ use Illuminate\Support\Facades\Auth;
  * @property Collection<array-key, mixed> $preferences
  * @property array<string, string> $appSettings
  * @property string $is_admin
+ * @property string $email_verification_satisfied
  * @property Carbon|null $email_verified_at
  * @property \App\Models\EmailChangeRequest|null $emailChangeRequest
+ * 
+ * @method bool isEmailVerificationSatisfied()
+ * 
+ * @see \App\Models\User
  */
 class UserResource extends JsonResource
 {
@@ -31,16 +36,16 @@ class UserResource extends JsonResource
     public function toArray($request)
     {
         return [
-            'id'                     => $this->id,
-            'name'                   => $this->name,
-            'email'                  => $this->email,
-            'oauth_provider'         => $this->oauth_provider,
-            'authenticated_by_proxy' => Auth::getDefaultDriver() === 'reverse-proxy-guard',
-            'preferences'            => $this->preferences,
-            'appSettings'            => Settings::forRegularUser(),
-            'is_admin'               => $this->is_admin,
-            'is_verified'            => $this->isEmailVerificationSatisfied(),
-            'pending_email'          => $this->emailChangeRequest?->email,
+            'id'                           => $this->id,
+            'name'                         => $this->name,
+            'email'                        => $this->email,
+            'oauth_provider'               => $this->oauth_provider,
+            'authenticated_by_proxy'       => Auth::getDefaultDriver() === 'reverse-proxy-guard',
+            'preferences'                  => $this->preferences,
+            'appSettings'                  => Settings::forRegularUser(),
+            'is_admin'                     => $this->is_admin,
+            'email_verification_satisfied' => $this->isEmailVerificationSatisfied(),
+            'pending_email'                => $this->emailChangeRequest?->email,
         ];
     }
 }
