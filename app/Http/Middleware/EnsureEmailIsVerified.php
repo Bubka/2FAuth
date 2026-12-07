@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified as Middleware;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\URL;
 
 class EnsureEmailIsVerified extends Middleware
 {
@@ -19,10 +21,10 @@ class EnsureEmailIsVerified extends Middleware
     {
         $user = $request->user();
 
-        if ($user && ! $user->requiresEmailVerification()) {
-            return $next($request);
+        if (! $user || ! $user->isEmailVerificationSatisfied()) {
+            return Redirect::guest(URL::route('verification.notice'));
         }
 
-        return parent::handle($request, $next, $redirectToRoute);
+        return $next($request);
     }
 }

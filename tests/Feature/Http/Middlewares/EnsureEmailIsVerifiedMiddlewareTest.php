@@ -8,6 +8,7 @@ use App\Models\User;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Illuminate\Testing\TestResponse;
 use Tests\Data\EmailVerificationTestData;
 use Tests\FeatureTestCase;
 
@@ -17,8 +18,6 @@ use Tests\FeatureTestCase;
 #[CoversClass(EnsureEmailIsVerified::class)]
 class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
 {
-    private const NOT_VERIFIED_MESSAGE = 'Your email address is not verified.';
-
     protected function setUp() : void
     {
         parent::setUp();
@@ -45,9 +44,9 @@ class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
             'API_TWOFACCOUNTS_COUNT'   => ['GET', '/api/v1/twofaccounts/count', 'api-guard'],
             'API_TWOFACCOUNTS_SHARES'  => ['GET', '/api/v1/twofaccounts/{id}/shares', 'api-guard'],
             'API_TWOFACCOUNTS_OWNER'   => ['PATCH', '/api/v1/twofaccounts/{id}/owner', 'api-guard'],
-            'API_GROUPS_INDEX'         => ['GET', '/api/v1/groups', 'api-guard'],
+            'API_GROUPS_STORE'         => ['POST', '/api/v1/groups', 'api-guard'],
             'API_QRCODE_DECODE'        => ['POST', '/api/v1/qrcode/decode', 'api-guard'],
-            'API_ICONS_PACKS'          => ['GET', '/api/v1/icons/packs', 'api-guard'],
+            'API_ICONS_UPLOAD'         => ['POST', '/api/v1/icons', 'api-guard'],
             'WEB_PAT_INDEX'            => ['GET', '/oauth/personal-access-tokens', 'web-guard'],
             'WEB_PAT_STORE'            => ['POST', '/oauth/personal-access-tokens', 'web-guard'],
             'WEB_WEBAUTHN_OPTIONS'     => ['POST', '/webauthn/register/options', 'web-guard'],
@@ -64,20 +63,32 @@ class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
             'API_USER_SHOW'        => ['GET', '/api/v1/user', 'api-guard'],
             'API_USER_PREFERENCES' => ['GET', '/api/v1/user/preferences', 'api-guard'],
             'API_FEATURES'         => ['GET', '/api/v1/features', 'api-guard'],
+            'API_GROUPS_INDEX'     => ['GET', '/api/v1/groups', 'api-guard'],
+            'API_ICONS_PACKS'      => ['GET', '/api/v1/icons/packs', 'api-guard'],
             'WEB_USER_LOGOUT'      => ['GET', '/user/logout', 'web-guard'],
         ];
     }
 
+    /**
+     * A restricted request is redirected to the verification notice, whatever the kind of client
+     */
+    private function assertRestricted(TestResponse $response) : void
+    {
+        $response->assertRedirect(route('verification.notice'));
+    }
+
+    private function assertNotRestricted(TestResponse $response) : void
+    {
+        $this->assertFalse($response->isRedirect(), 'The request has been redirected to ' . $response->headers->get('Location'));
+    }
+
     #[Test]
     #[DataProvider('provideRestrictedEndpoints')]
-    public function test_restricted_endpoint_is_forbidden_to_unverified_user(string $method, string $url, string $guard)
+    public function test_restricted_endpoint_is_redirected_for_unverified_user(string $method, string $url, string $guard)
     {
         $user = User::factory()->unverified()->create();
 
-        $this->actingAs($user, $guard)
-            ->json($method, $this->resolveUrl($url))
-            ->assertForbidden()
-            ->assertJsonPath('message', self::NOT_VERIFIED_MESSAGE);
+        $this->assertRestricted($this->actingAs($user, $guard)->json($method, $this->resolveUrl($url)));
     }
 
     #[Test]
@@ -88,7 +99,7 @@ class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
 
         $response = $this->actingAs($user, $guard)->json($method, $this->resolveUrl($url));
 
-        $this->assertNotSame(self::NOT_VERIFIED_MESSAGE, $response->json('message'));
+        $this->assertNotRestricted($response);
     }
 
     #[Test]
@@ -100,7 +111,7 @@ class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
 
         $response = $this->actingAs($user, $guard)->json($method, $this->resolveUrl($url));
 
-        $this->assertNotSame(self::NOT_VERIFIED_MESSAGE, $response->json('message'));
+        $this->assertNotRestricted($response);
     }
 
     #[Test]
@@ -111,7 +122,7 @@ class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
 
         $response = $this->actingAs($user, $guard)->json($method, $this->resolveUrl($url));
 
-        $this->assertNotSame(self::NOT_VERIFIED_MESSAGE, $response->json('message'));
+        $this->assertNotRestricted($response);
     }
 
     #[Test]
@@ -137,7 +148,7 @@ class EnsureEmailIsVerifiedMiddlewareTest extends FeatureTestCase
 
         $response = $this->actingAs($user, $guard)->json($method, $this->resolveUrl($url));
 
-        $this->assertNotSame(self::NOT_VERIFIED_MESSAGE, $response->json('message'));
+        $this->assertNotRestricted($response);
         $this->assertNotSame(403, $response->getStatusCode());
     }
 

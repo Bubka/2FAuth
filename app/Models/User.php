@@ -284,6 +284,8 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
 
     /**
      * Get the email change request of the user.
+     * 
+     * @return HasOne<EmailChangeRequest, $this>
      */
     public function emailChangeRequest() : HasOne
     {

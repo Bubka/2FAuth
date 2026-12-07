@@ -44,7 +44,7 @@ const router = createRouter({
         { path: '/settings/webauthn/:credentialId/edit', name: 'settings.webauthn.editCredential', component: () => import('../views/settings/Credentials/Edit.vue'), meta: { middlewares: [authGuard, syncAppSettings], watchedByKicker: true, showAbout: true }, props: true },
         { path: '/settings/webauthn', name: 'settings.webauthn.devices', component: () => import('../views/settings/WebAuthn.vue'), meta: { middlewares: [authGuard, syncAppSettings], watchedByKicker: true, showAbout: true } },
         
-        { path: '/user/verify', name: 'verify', component: () => import('../views/auth/Verify.vue'), meta: { middlewares: [skipIfAuthProxy, authGuard, setReturnTo], showAbout: true } },
+        { path: '/user/verify', name: 'verify', component: () => import('../views/auth/Verify.vue'), meta: { middlewares: [skipIfAuthProxy, authGuard, setReturnTo] } },
         { path: '/user/verified', name: 'verified', component: () => import('../views/auth/Verified.vue'), meta: { middlewares: [skipIfAuthProxy, setReturnTo], showAbout: true } },
 
         { path: '/admin/app', name: 'admin.appSetup', component: () => import('../views/admin/AppSetup.vue'), meta: { middlewares: [authGuard, adminOnly], watchedByKicker: true, showAbout: true } },

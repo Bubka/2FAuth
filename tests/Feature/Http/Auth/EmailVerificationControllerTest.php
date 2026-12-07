@@ -188,10 +188,16 @@ class EmailVerificationControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_verification_notice_redirects_to_the_front_end_verify_page()
+    public function test_verification_notice_serves_the_front_end_verify_page()
     {
         $this->actingAs($this->user, 'web-guard')
-            ->get('/user/email/verify')
-            ->assertRedirect('/user/verify');
+            ->get('/user/verify')
+            ->assertOk();
+    }
+
+    #[Test]
+    public function test_verification_notice_requires_authentication()
+    {
+        $this->get('/user/verify')->assertUnauthorized();
     }
 }

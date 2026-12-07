@@ -63,9 +63,7 @@ Route::group(['middleware' => ['rejectIfDemoMode', 'throttle:10,1', 'forceLogout
 /**
  * Routes used by the email verification process
  */
-Route::get('user/email/verify', function () {
-    return redirect('/user/verify');
-})->middleware('auth')->name('verification.notice');
+Route::get('user/verify', [SinglePageController::class, 'index'])->middleware('auth')->name('verification.notice');
 
 Route::get('user/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
     $request->fulfill();
