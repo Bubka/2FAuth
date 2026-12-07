@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\EmailChangeController;
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
@@ -74,11 +75,7 @@ Route::get('user/email/verify/{id}/{hash}', function (EmailVerificationRequest $
     return redirect('/accounts');
 })->middleware(['auth', 'signed'])->name('verification.verify');
 
-Route::post('user/email/verification-notification', function (Request $request) {
-    $request->user()->sendEmailVerificationNotification();
- 
-    return back()->with('message', 'Verification link sent!');
-})->middleware(['auth', 'throttle:6,1'])->name('verification.send');
+Route::post('user/email/verification-notification', [EmailVerificationController::class, 'send'])->middleware(['behind-auth', 'throttle:6,1'])->name('verification.send');
 
 /**
  * Routes that only work for unauthenticated user (otherwise, the user is logged out)
