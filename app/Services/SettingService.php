@@ -121,10 +121,11 @@ class SettingService
             StoreIconsInDatabaseSettingChanged::dispatch($value);
         }
 
+        // Verification links could never reach the users without a real mail delivery
         if ($setting === 'enforceEmailVerification' && filter_var($value, FILTER_VALIDATE_BOOLEAN)
             && in_array(config('mail.default'), ['log', 'array'])) {
             throw ValidationException::withMessages([
-                'value' => 'Configurez un envoi de mail réel avant d\'activer la vérification.',
+                'value' => __('error.email_verification_requires_mail_setup'),
             ]);
         }
 

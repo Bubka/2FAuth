@@ -47,6 +47,7 @@
     "error.delete_user_setting_only": "Only user-created setting can be deleted",
     "error.error_during_qrcode_retrieval": "Error during QR code retrieval",
     "error.email_sending_failed": "Email sending failed",
+    "error.email_verification_requires_mail_setup": "Set up a real mail delivery before enforcing email verification",
     "error.encrypted_migration": "Unreadable, the data seem encrypted",
     "error.encryption_key_generation_failed": "Generation of encryption key failed",
     "error.error_during_data_fetching": "💀 Something went wrong during data fetching",
