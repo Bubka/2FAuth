@@ -21,6 +21,8 @@ trait HasAuthenticatedPayload
             'preferences'    => $user->preferences,
             'appSettings'    => Settings::forRegularUser(),
             'is_admin'       => $user->isAdministrator(),
+            'is_verified'    => $user->isEmailVerificationSatisfied(),
+            'pending_email'  => $user->emailChangeRequest?->email,
         ];
     }
 }
