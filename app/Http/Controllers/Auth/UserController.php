@@ -6,6 +6,7 @@ use App\Api\v1\Resources\UserResource;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UserDeleteRequest;
 use App\Http\Requests\UserUpdateRequest;
+use App\Services\EmailChangeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -40,17 +41,22 @@ class UserController extends Controller
 
         if (! config('2fauth.config.isDemoApp')) {
             $user->update(['name' => $validated['name']]);
-        
-            if ($validated['email'] !== $user->email) {
+
+            if (strcasecmp($validated['email'], $user->email) !== 0) {
                 if ($user->requiresEmailVerification()) {
                     try {
                         $emailChangeService->request($user, $validated['email']);
                     } catch (Throwable $e) {
                         Log::error($e->getMessage());
-        
+
                         return response()->json(['message' => __('error.email_sending_failed')], 424);
                     }
-                    $emailChangeService->warnCurrentAddress($user, $validated['email']);
+
+                    // The current address of an unverified account may be a typo:
+                    // it must not learn about the new one
+                    if ($user->hasVerifiedEmail()) {
+                        $emailChangeService->warnCurrentAddress($user, $validated['email']);
+                    }
                 } else {
                     $emailChangeService->replace($user, $validated['email'], null);
                 }
