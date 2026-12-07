@@ -2,7 +2,9 @@
     import Form from '@/components/formElements/Form'
     import { useNotify } from '@2fauth/ui'
     import { useUserStore } from '@/stores/user'
+    import { useI18n } from 'vue-i18n'
 
+    const { t } = useI18n()
     const notify = useNotify()
     const form = reactive(new Form())
     const user = useUserStore()
@@ -14,7 +16,7 @@
         notify.clear()
 
         form.post('/user/email/verification-notification').then(response => {
-            notify.success({ text: 'notification.new_verification_link_sent' })
+            notify.success({ text: t('notification.new_verification_link_sent') })
         })
     }
 

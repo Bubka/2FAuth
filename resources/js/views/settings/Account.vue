@@ -2,6 +2,7 @@
     import tabs from './tabs'
     import Form from '@/components/formElements/Form'
     import UnverifiedBlock from '@/components/UnverifiedBlock.vue'
+    import PendingEmailBlock from '@/components/PendingEmailBlock.vue'
     import { useUserStore } from '@/stores/user'
     import { useNotify, TabBar } from '@2fauth/ui'
     import { useI18n } from 'vue-i18n'
@@ -31,6 +32,11 @@
         password : '',
     }))
 
+    // The email may change out of this form, e.g. when the pending change is confirmed from another window
+    watch(() => user.email, (email) => {
+        formProfile.email = email
+    })
+
     /**
      * submit user profile changes
      */
@@ -42,11 +48,25 @@
                 name: response.data.name,
                 email: response.data.email,
                 isAdmin: response.data.is_admin,
+                emailVerificationSatisfied: response.data.email_verification_satisfied,
+                pendingEmail: response.data.pending_email,
             })
-            notify.success({ text: t('notification.profile_saved') })
+
+            formProfile.email = response.data.email
+
+            notify.success({
+                text: response.data.pending_email
+                    ? t('notification.email_change_requested', { email: response.data.pending_email })
+                    : t('notification.profile_saved')
+            })
         })
         .catch(error => {
             if( error.response.status === 400 ) {
+                notify.alert({ text: error.response.data.message })
+            }
+            else if( error.response.status === 424 ) {
+                user.pendingEmail = formProfile.email.toLowerCase()
+                formProfile.email = user.email
                 notify.alert({ text: error.response.data.message })
             }
             else if( error.response.status !== 422 ) {
@@ -136,6 +156,7 @@
                     {{ $t('message.account_linked_to_sso_x_provider', { provider: user.oauth_provider }) }}
                 </div>
                 <UnverifiedBlock v-if="!user.emailVerificationSatisfied" />
+                <PendingEmailBlock v-if="user.pendingEmail" />
                 <form @submit.prevent="submitProfile" @keydown="formProfile.onKeydown($event)">
                     <div v-if="$2fauth.config.proxyAuth" class="notification is-warning has-text-centered">
                         {{ $t('message.user_account_controlled_by_proxy') + ' ' + $t('message.manage_account_at_proxy_level') }}

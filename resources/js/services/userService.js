@@ -67,6 +67,24 @@ export default {
     },
 
     /**
+     * Send a new confirmation link for the pending email change
+     * 
+     * @returns promise
+     */
+    resendEmailChangeLink(config = {}) {
+        return webClient.post('/user/email-change/resend', {}, { ...config })
+    },
+
+    /**
+     * Cancel the pending email change
+     * 
+     * @returns promise
+     */
+    cancelEmailChange(config = {}) {
+        return webClient.delete('/user/email-change', { ...config })
+    },
+
+    /**
      * Get all registered users
      * 
      * @returns promise

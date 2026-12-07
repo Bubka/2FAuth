@@ -16,7 +16,7 @@
         notify.clear()
 
         form.post('/user/email/verification-notification').then(response => {
-            notify.success({ text: 'notification.new_verification_link_sent' })
+            notify.success({ text: t('notification.new_verification_link_sent') })
         })
     }
 

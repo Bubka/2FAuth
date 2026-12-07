@@ -164,6 +164,23 @@ export const useUserStore = defineStore('user', {
         },
 
         /**
+         * Refreshes the profile (identity & email verification state) with the backend state
+         *
+         * @returns promise
+         */
+        refreshProfile() {
+            return authService.getCurrentUser({ returnError: true }).then(response => {
+                this.$patch({
+                    name: response.data.name,
+                    email: response.data.email,
+                    isAdmin: response.data.is_admin,
+                    emailVerificationSatisfied: response.data.email_verification_satisfied,
+                    pendingEmail: response.data.pending_email,
+                })
+            })
+        },
+
+        /**
          * Refresh user preferences with backend state
          */
         refreshPreferences() {
