@@ -12,6 +12,11 @@ use Illuminate\Support\Str;
 return new class extends Migration
 {
     /**
+     * Number of database icons loaded in memory at once.
+     */
+    protected const DATABASE_CHUNK_SIZE = 20;
+
+    /**
      * Determine if this migration should run.
      *
      * @return bool
@@ -47,31 +52,44 @@ return new class extends Migration
     }
 
     /**
-     * Sanitize SVG icons stored in the database
+     * Sanitize SVG icons stored in the database.
+     *
+     * Rows are read in small chunks to keep memory usage bounded whatever
+     * the number and the size of the stored icons.
      */
     protected function sanitizeDatabaseIcons(Sanitizer $sanitizer) : void
     {
-        foreach (Icon::where('name', 'like', '%.svg')->get() as $icon) {
-            $content = $icon->content;
-
-            if (! is_string($content) || $content === '' || $content === __('error.indecipherable')) {
-                Log::warning(sprintf('Migration: SVG icon "%s" cannot be read from the database, skipped', $icon->name));
-
-                continue;
+        Icon::where('name', 'like', '%.svg')->chunkById(self::DATABASE_CHUNK_SIZE, function ($icons) use ($sanitizer) {
+            foreach ($icons as $icon) {
+                $this->sanitizeDatabaseIcon($sanitizer, $icon);
             }
+        }, 'name');
+    }
 
-            $sanitized = $sanitizer->sanitize($content);
+    /**
+     * Sanitize a single SVG icon stored in the database
+     */
+    protected function sanitizeDatabaseIcon(Sanitizer $sanitizer, Icon $icon) : void
+    {
+        $content = $icon->content;
 
-            if (! $sanitized) {
-                $this->removeIcon($icon->name);
+        if (! is_string($content) || $content === '' || $content === __('error.indecipherable')) {
+            Log::warning(sprintf('Migration: SVG icon "%s" cannot be read from the database, skipped', $icon->name));
 
-                Log::warning(sprintf('Migration: SVG icon "%s" cannot be sanitized, removing it', $icon->name));
-            } elseif ($sanitized !== $content) {
-                $icon->content = $sanitized;
-                $icon->save();
+            return;
+        }
 
-                Log::notice(sprintf('Migration: SVG icon "%s" has been sanitized in the database', $icon->name));
-            }
+        $sanitized = $sanitizer->sanitize($content);
+
+        if (! $sanitized) {
+            $this->removeIcon($icon->name);
+
+            Log::warning(sprintf('Migration: SVG icon "%s" cannot be sanitized, removing it', $icon->name));
+        } elseif ($sanitized !== $content) {
+            $icon->content = $sanitized;
+            $icon->save();
+
+            Log::notice(sprintf('Migration: SVG icon "%s" has been sanitized in the database', $icon->name));
         }
     }
 

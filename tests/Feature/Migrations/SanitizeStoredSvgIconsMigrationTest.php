@@ -89,4 +89,25 @@ class SanitizeStoredSvgIconsMigrationTest extends FeatureTestCase
         $this->assertDatabaseMissing('icons', ['name' => OtpTestData::ICON_SVG]);
         $this->assertDatabaseMissing('twofaccounts', ['icon' => OtpTestData::ICON_SVG]);
     }
+
+    #[Test]
+    public function test_up_processes_every_database_icon_across_chunks()
+    {
+        $count = 50;
+
+        for ($i = 0; $i < $count; $i++) {
+            DB::table('icons')->insert([
+                'name'    => $i . OtpTestData::ICON_SVG,
+                'content' => base64_encode($i % 10 === 0 ? self::INVALID_SVG_DATA : OtpTestData::ICON_SVG_DATA_INFECTED),
+            ]);
+        }
+
+        $this->migration->up();
+
+        $this->assertDatabaseCount('icons', $count - 5);
+
+        foreach (DB::table('icons')->pluck('content') as $content) {
+            $this->assertStringNotContainsString(OtpTestData::ICON_SVG_MALICIOUS_CODE, base64_decode($content));
+        }
+    }
 }
