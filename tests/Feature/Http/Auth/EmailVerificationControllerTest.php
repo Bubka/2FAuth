@@ -103,6 +103,19 @@ class EmailVerificationControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_send_is_rejected_in_demo_mode()
+    {
+        Notification::fake();
+        config(['2fauth.config.isDemoApp' => true]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('POST', '/user/email/verification-notification')
+            ->assertUnauthorized();
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
     public function test_send_requires_authentication()
     {
         $this->json('POST', '/user/email/verification-notification')->assertUnauthorized();

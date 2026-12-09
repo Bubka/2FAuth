@@ -65,7 +65,7 @@ Route::group(['middleware' => ['rejectIfDemoMode', 'throttle:10,1', 'forceLogout
 Route::get('user/verify', [SinglePageController::class, 'index'])->middleware('auth')->name('verification.notice');
 Route::post('user/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])->middleware(['signed:relative', 'throttle:6,1'])->name('verification.verify');
 Route::post('user/email/verify/{id}/{hash}/resend', [EmailVerificationController::class, 'resend'])->middleware(['rejectIfDemoMode', 'throttle:6,1'])->whereNumber('id')->name('verification.resend');
-Route::post('user/email/verification-notification', [EmailVerificationController::class, 'send'])->middleware(['behind-auth', 'throttle:6,1'])->name('verification.send');
+Route::post('user/email/verification-notification', [EmailVerificationController::class, 'send'])->middleware(['behind-auth', 'rejectIfDemoMode', 'throttle:6,1'])->name('verification.send');
 
 /**
  * Routes that only work for unauthenticated user (otherwise, the user is logged out)

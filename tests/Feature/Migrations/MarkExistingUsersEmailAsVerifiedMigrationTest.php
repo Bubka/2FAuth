@@ -18,7 +18,7 @@ class MarkExistingUsersEmailAsVerifiedMigrationTest extends FeatureTestCase
     {
         parent::setUp();
 
-        $this->migration = require database_path('migrations/2026_12_05_166834_mark_existing_users_email_as_verified.php');
+        $this->migration = require database_path('migrations/2026_12_05_000000_mark_existing_users_email_as_verified.php');
     }
 
     #[Test]

@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Data\EmailVerificationTestData;
 use Tests\FeatureTestCase;
@@ -472,6 +473,38 @@ class UserControllerTest extends FeatureTestCase
 
         $this->assertDatabaseCount('email_change_requests', 0);
         $this->assertSame(EmailVerificationTestData::OTHER_EMAIL, $this->user->fresh()->email);
+    }
+
+    #[Test]
+    #[DataProvider('provideEnforcementStates')]
+    public function test_update_email_in_demo_mode_changes_nothing_and_sends_nothing(bool $enforced)
+    {
+        Notification::fake();
+        Config::set('2fauth.config.isDemoApp', true);
+        $this->enforceEmailVerification($enforced);
+        $currentEmail = $this->user->email;
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PUT', '/user', $this->updatePayload())
+            ->assertOk()
+            ->assertJsonFragment(['email' => $currentEmail, 'pending_email' => null]);
+
+        $user = $this->user->fresh();
+        $this->assertSame($currentEmail, $user->email);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertDatabaseCount('email_change_requests', 0);
+        Notification::assertNothingSent();
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function provideEnforcementStates() : array
+    {
+        return [
+            'VERIFICATION_ENFORCED'     => [true],
+            'VERIFICATION_NOT_ENFORCED' => [false],
+        ];
     }
 
     #[Test]
