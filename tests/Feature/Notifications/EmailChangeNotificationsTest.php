@@ -53,6 +53,19 @@ class EmailChangeNotificationsTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_a_locale_missing_the_strings_renders_the_fallback_text_and_never_the_raw_keys()
+    {
+        $user = User::factory()->create();
+        app()->setLocale('fr');
+
+        $confirmation = (new ConfirmEmailChange(EmailVerificationTestData::NEW_EMAIL, EmailVerificationTestData::TOKEN))->toMail($user)->render();
+        $warning      = (new EmailChangeRequested(EmailVerificationTestData::NEW_EMAIL))->toMail($user)->render();
+
+        $this->assertStringNotContainsString('message.notifications.', $confirmation);
+        $this->assertStringNotContainsString('message.notifications.', $warning);
+    }
+
+    #[Test]
     public function test_notifications_are_sent_by_mail_only()
     {
         $user = User::factory()->create();

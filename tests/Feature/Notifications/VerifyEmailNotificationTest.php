@@ -28,6 +28,19 @@ class VerifyEmailNotificationTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_a_locale_missing_the_strings_renders_the_fallback_text_and_never_the_raw_keys()
+    {
+        $user = User::factory()->unverified()->create();
+
+        app()->setLocale('fr');
+
+        $rendered = (new VerifyEmail)->toMail($user)->render();
+
+        $this->assertStringNotContainsString('message.notifications.', $rendered);
+        $this->assertStringContainsString(trans('message.notifications.verify_email.reason', [], 'en'), $rendered);
+    }
+
+    #[Test]
     public function test_link_is_a_signed_url_bound_to_the_user_and_its_address()
     {
         $user = User::factory()->unverified()->create();

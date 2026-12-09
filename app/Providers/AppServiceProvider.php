@@ -6,6 +6,7 @@ use App\Facades\Settings;
 use App\Models\User;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passport\Console\ClientCommand;
@@ -38,6 +39,14 @@ class AppServiceProvider extends ServiceProvider
         Schema::defaultStringLength(191);
 
         JsonResource::withoutWrapping();
+
+        // Laravel only falls back to the fallback locale for PHP translation files: a dotted JSON key
+        // missing from a locale file (e.g. a new string not yet translated) would be displayed as is.
+        Lang::handleMissingKeysUsing(function (string $key, array $replace, ?string $locale) {
+            $fallbackLocale = config('app.fallback_locale');
+
+            return $locale === $fallbackLocale ? null : trans($key, $replace, $fallbackLocale);
+        });
 
         Passport::$clientUuids = false;
 
