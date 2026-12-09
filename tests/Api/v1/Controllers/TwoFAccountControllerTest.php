@@ -1215,6 +1215,47 @@ class TwoFAccountControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_store_with_malformed_utf8_label_returns_validation_error_and_persists_nothing()
+    {
+        $count = TwoFAccount::count();
+
+        $this->actingAs($this->user, 'api-guard')
+            ->call('POST', '/api/v1/twofaccounts', array_merge(OtpTestData::ARRAY_OF_FULL_VALID_PARAMETERS_FOR_CUSTOM_TOTP, [
+                'account' => OtpTestData::ACCOUNT_WITH_INVALID_UTF8,
+            ]), [], [], ['HTTP_ACCEPT' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['account']);
+
+        $this->assertDatabaseCount('twofaccounts', $count);
+    }
+
+    #[Test]
+    public function test_update_with_malformed_utf8_label_returns_validation_error_and_keeps_original_label()
+    {
+        $original = $this->twofaccountA->account;
+
+        $this->actingAs($this->user, 'api-guard')
+            ->call('PUT', '/api/v1/twofaccounts/' . $this->twofaccountA->id, array_merge(OtpTestData::ARRAY_OF_FULL_VALID_PARAMETERS_FOR_CUSTOM_TOTP, [
+                'service' => OtpTestData::ACCOUNT_WITH_INVALID_UTF8,
+            ]), [], [], ['HTTP_ACCEPT' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['service']);
+
+        $this->assertSame($original, $this->twofaccountA->refresh()->account);
+    }
+
+    #[Test]
+    public function test_index_with_legacy_malformed_utf8_label_returns_success()
+    {
+        DB::table('twofaccounts')->where('id', $this->twofaccountA->id)->update(['account' => OtpTestData::ACCOUNT_WITH_INVALID_UTF8]);
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('GET', '/api/v1/twofaccounts')
+            ->assertOk()
+            ->assertJsonFragment(['account' => OtpTestData::ACCOUNT_SCRUBBED]);
+    }
+
+    #[Test]
     public function test_update_totp_returns_success_with_updated_resource()
     {
         $response = $this->actingAs($this->user, 'api-guard')

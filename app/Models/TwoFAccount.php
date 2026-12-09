@@ -408,6 +408,14 @@ class TwoFAccount extends Model
     }
 
     /**
+     * Replace malformed UTF-8 sequences that would make the JSON serialization of the model fail
+     */
+    private function scrubInvalidUtf8(mixed $value) : mixed
+    {
+        return is_string($value) ? mb_scrub($value) : $value;
+    }
+
+    /**
      * Get account attribute
      *
      * @param  string  $value
@@ -415,7 +423,7 @@ class TwoFAccount extends Model
      */
     public function getAccountAttribute($value)
     {
-        return $this->decryptOrReturn($value);
+        return $this->scrubInvalidUtf8($this->decryptOrReturn($value));
     }
 
     /**
@@ -427,7 +435,7 @@ class TwoFAccount extends Model
     public function setAccountAttribute($value)
     {
         // Encrypt when needed
-        $this->attributes['account'] = $this->encryptOrReturn($value);
+        $this->attributes['account'] = $this->encryptOrReturn($this->scrubInvalidUtf8($value));
     }
 
     /**
@@ -438,7 +446,7 @@ class TwoFAccount extends Model
      */
     public function getServiceAttribute($value)
     {
-        return $this->decryptOrReturn($value);
+        return $this->scrubInvalidUtf8($this->decryptOrReturn($value));
     }
 
     /**
@@ -450,7 +458,7 @@ class TwoFAccount extends Model
     public function setServiceAttribute($value)
     {
         // Encrypt when needed
-        $this->attributes['service'] = $value ? $this->encryptOrReturn($value) : $value;
+        $this->attributes['service'] = $value ? $this->encryptOrReturn($this->scrubInvalidUtf8($value)) : $value;
     }
 
     /**

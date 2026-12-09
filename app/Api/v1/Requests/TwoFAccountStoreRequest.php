@@ -4,6 +4,7 @@ namespace App\Api\v1\Requests;
 
 use App\Rules\IsBase32Encoded;
 use App\Rules\IsIconFilename;
+use App\Rules\IsValidUtf8;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 
@@ -27,8 +28,8 @@ class TwoFAccountStoreRequest extends FormRequest
     public function rules()
     {
         return [
-            'service'   => 'nullable|string|regex:/^[^:]+$/i',
-            'account'   => 'required|string|regex:/^[^:]+$/i',
+            'service'   => ['nullable', 'string', 'regex:/^[^:]+$/i', new IsValidUtf8],
+            'account'   => ['required', 'string', 'regex:/^[^:]+$/i', new IsValidUtf8],
             'icon'      => ['nullable', 'string', new IsIconFilename],
             'group_id'  => 'sometimes|nullable|integer|min:0',
             'otp_type'  => 'required|string|in:totp,hotp,steamtotp',

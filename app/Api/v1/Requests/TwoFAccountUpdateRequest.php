@@ -4,6 +4,7 @@ namespace App\Api\v1\Requests;
 
 use App\Rules\IsBase32Encoded;
 use App\Rules\IsIconFilename;
+use App\Rules\IsValidUtf8;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Fluent;
@@ -29,8 +30,8 @@ class TwoFAccountUpdateRequest extends FormRequest
     public function rules()
     {
         return [
-            'service'   => 'present|nullable|string|regex:/^[^:]+$/i',
-            'account'   => 'required|string|regex:/^[^:]+$/i',
+            'service'   => ['present', 'nullable', 'string', 'regex:/^[^:]+$/i', new IsValidUtf8],
+            'account'   => ['required', 'string', 'regex:/^[^:]+$/i', new IsValidUtf8],
             'icon'      => ['present', 'nullable', 'string', new IsIconFilename],
             'group_id'  => 'sometimes|nullable|integer|min:0',
             'otp_type'  => 'required|string|in:totp,hotp,steamtotp',

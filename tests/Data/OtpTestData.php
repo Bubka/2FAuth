@@ -10,6 +10,10 @@ class OtpTestData
 
     const SERVICE = 'service';
 
+    const ACCOUNT_WITH_INVALID_UTF8 = "account\xFF";
+
+    const ACCOUNT_SCRUBBED = 'account?';
+
     const STEAM = 'Steam';
 
     const SECRET = 'A4GRFHVVRBGY7UIW';
