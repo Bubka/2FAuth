@@ -244,7 +244,7 @@
     "field.restrict_list": "Filtering list",
     "field.restrict_registration.help": "Make registration only available to a limited range of email addresses. Both rules can be used simultaneously. This has no effect on registration via SSO.",
     "field.restrict_registration": "Restrict registration",
-    "field.restrict_rule.help": "Emails matching this regular expression will be allowed to register",
+    "field.restrict_rule.help": "Emails matching this regular expression will be allowed to register. The expression is not anchored automatically: start it with ^ and end it with $ to match the whole address, otherwise an address such as john{'@'}example.org.evil.com would match ^.+{'@'}example\\.org",
     "field.restrict_rule": "Filtering rule",
     "field.reveal_dotted_otp.help": "Let the ability to temporarily reveal Dot-Obscured passwords",
     "field.reveal_dotted_otp": "Reveal obscured OTP",

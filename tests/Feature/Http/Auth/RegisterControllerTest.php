@@ -203,6 +203,41 @@ class RegisterControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_register_fails_when_a_rule_anchored_by_the_administrator_is_not_matched_by_the_whole_address()
+    {
+        Settings::set('restrictRegistration', true);
+        Settings::set('restrictList', '');
+        Settings::set('restrictRule', self::EMAIL_FILTERING_RULE . '$');
+
+        $this->json('POST', '/user', [
+            'name'                  => self::USERNAME,
+            'email'                 => self::EMAIL . '.evil.com',
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        $this->assertDatabaseMissing('users', ['name' => self::USERNAME]);
+    }
+
+    #[Test]
+    public function test_register_succeeds_when_email_matchs_a_filtering_rule_anchored_by_the_administrator()
+    {
+        Settings::set('restrictRegistration', true);
+        Settings::set('restrictList', '');
+        Settings::set('restrictRule', self::EMAIL_FILTERING_RULE . '$');
+
+        $this->json('POST', '/user', [
+            'name'                  => self::USERNAME,
+            'email'                 => self::EMAIL,
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])
+            ->assertStatus(201);
+    }
+
+    #[Test]
     public function test_register_fails_when_email_does_not_match_filtering_rule()
     {
         Settings::set('restrictRegistration', true);
