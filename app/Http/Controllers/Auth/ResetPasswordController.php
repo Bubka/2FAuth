@@ -7,6 +7,7 @@ use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 
@@ -59,6 +60,9 @@ class ResetPasswordController extends Controller
     protected function resetPassword($user, $password)
     {
         $this->laravelUiResetPassword($user, $password);
+
+        // Other sessions must not survive the password rotation
+        Auth::logoutOtherDevices($password);
 
         if (! $user->hasVerifiedEmail()) {
             $user->markEmailAsVerified();

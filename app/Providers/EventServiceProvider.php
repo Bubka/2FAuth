@@ -14,6 +14,7 @@ use App\Events\VisitedByProxyUser;
 use App\Listeners\Authentication\FailedLoginListener;
 use App\Listeners\Authentication\LoginListener;
 use App\Listeners\Authentication\LogoutListener;
+use App\Listeners\Authentication\OtherDeviceLogoutListener;
 use App\Listeners\Authentication\VisitedByProxyUserListener;
 use App\Listeners\CleanIconStorage;
 use App\Listeners\DeleteEmailChangeRequest;
@@ -37,6 +38,7 @@ use App\Observers\UserObserver;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\OtherDeviceLogout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
@@ -103,6 +105,9 @@ class EventServiceProvider extends ServiceProvider
         ],
         Logout::class => [
             LogoutListener::class,
+        ],
+        OtherDeviceLogout::class => [
+            OtherDeviceLogoutListener::class,
         ],
         VisitedByProxyUser::class => [
             VisitedByProxyUserListener::class,

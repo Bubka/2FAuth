@@ -4,6 +4,7 @@ namespace App\Http;
 
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\Authenticate;
+use App\Http\Middleware\AuthenticateWebSession;
 use App\Http\Middleware\CustomCreateFreshApiToken;
 use App\Http\Middleware\EncryptCookies;
 use App\Http\Middleware\EnsureEmailIsVerified;
@@ -72,7 +73,7 @@ class Kernel extends HttpKernel
             EncryptCookies::class,
             AddQueuedCookiesToResponse::class,
             StartSession::class,
-            // \Illuminate\Session\Middleware\AuthenticateSession::class,
+            AuthenticateWebSession::class,
             PreventRequestForgery::class,
             SubstituteBindings::class,
             SetLanguage::class,

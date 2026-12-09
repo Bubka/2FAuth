@@ -42,6 +42,9 @@ class PasswordController extends Controller
             // Any pending reset token must not outlive the password rotation
             Password::broker()->deleteToken($user);
             $user->emailChangeRequest()->delete();
+
+            // Other sessions must not survive the password rotation
+            Auth::logoutOtherDevices($validated['password']);
             Log::info(sprintf('Password of user ID #%s updated', $user->id));
         }
 

@@ -6,6 +6,8 @@ use App\Facades\Settings;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Models\User;
 use App\Services\EmailChangeService;
+use Illuminate\Auth\Events\OtherDeviceLogout;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -231,5 +233,23 @@ class ResetPasswordControllerTest extends FeatureTestCase
         ])->assertOk();
 
         $this->assertDatabaseMissing('email_change_requests', ['user_id' => $this->user->id]);
+    }
+
+    #[Test]
+    public function test_reset_password_logs_out_other_devices()
+    {
+        Notification::fake();
+        Event::fake([OtherDeviceLogout::class]);
+        $this->user = User::factory()->create();
+        $token      = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])->assertOk();
+
+        Event::assertDispatched(OtherDeviceLogout::class);
     }
 }

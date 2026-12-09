@@ -5,9 +5,11 @@ namespace Tests\Feature\Http\Auth;
 use App\Facades\Settings;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Models\User;
+use Illuminate\Auth\Events\OtherDeviceLogout;
 use Database\Factories\UserFactory;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -121,6 +123,42 @@ class PasswordControllerTest extends FeatureTestCase
         ])->assertStatus(422);
 
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $this->user->fresh()->password));
+    }
+
+    #[Test]
+    public function test_update_logs_out_other_devices()
+    {
+        Event::fake([OtherDeviceLogout::class]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PATCH', '/user/password', [
+                'currentPassword'       => self::PASSWORD,
+                'password'              => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])
+            ->assertOk()
+            ->assertSessionHas(
+                'password_hash_web-guard',
+                Auth::guard('web-guard')->hashPasswordForCookie($this->user->fresh()->password)
+            );
+
+        Event::assertDispatched(OtherDeviceLogout::class);
+    }
+
+    #[Test]
+    public function test_update_with_wrong_current_password_keeps_other_devices_logged_in()
+    {
+        Event::fake([OtherDeviceLogout::class]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('PATCH', '/user/password', [
+                'currentPassword'       => self::NEW_PASSWORD,
+                'password'              => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])
+            ->assertStatus(400);
+
+        Event::assertNotDispatched(OtherDeviceLogout::class);
     }
 
     #[Test]
