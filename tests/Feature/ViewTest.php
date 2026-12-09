@@ -53,6 +53,16 @@ class ViewTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_landing_view_tells_the_front_end_whether_email_verification_is_enforced()
+    {
+        $this->get('/')->assertViewHas('appConfig', fn (string $appConfig) => json_decode($appConfig, true)['emailVerificationEnforced'] === false);
+
+        $this->enforceEmailVerification();
+
+        $this->get('/')->assertViewHas('appConfig', fn (string $appConfig) => json_decode($appConfig, true)['emailVerificationEnforced'] === true);
+    }
+
+    #[Test]
     public function test_calling_index_fires_ScanForNewReleaseCalled_event()
     {
         Event::fake();

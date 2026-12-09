@@ -13,21 +13,14 @@
     const notify = useNotify()
     const appSettings = useAppSettingsStore()
     const returnTo = useStorage($2fauth.prefix + 'returnTo', 'accounts')
+    const emailVerificationEnforced = $2fauth.config.emailVerificationEnforced
+
+    const isRestrictRegistrationLocked = computed(() => ! emailVerificationEnforced && ! appSettings.restrictRegistration)
 
     const fieldErrors = ref({
         restrictList: null,
         restrictRule: null,
     })
-
-    /**
-     * Saves a setting on the backend
-     * 
-     * @param {string} preference 
-     * @param {any} value 
-     */
-    // async function saveSetting(setting, value) {
-
-    // }
 
     /**
      * Saves or deletes a setting on the backend
@@ -111,7 +104,13 @@
                         <FormCheckbox v-model="appSettings.allowPatWhileSsoOnly" @update:model-value="val => saveSetting('allowPatWhileSsoOnly', val)" fieldName="allowPatWhileSsoOnly" label="field.allow_pat_in_sso_only" help="field.allow_pat_in_sso_only.help" :isDisabled="!appSettings.useSsoOnly" :isIndented="true" />
                     <h4 class="title is-4 pt-4">{{ $t('heading.registrations') }}</h4>
                     <!-- restrict registration -->
-                    <FormCheckbox v-model="appSettings.restrictRegistration" @update:model-value="val => saveSetting('restrictRegistration', val)" fieldName="restrictRegistration" :isDisabled="appSettings.disableRegistration" label="field.restrict_registration" help="field.restrict_registration.help" />
+                    <div v-if="! emailVerificationEnforced" class="notification has-text-centered is-warning is-size-7">
+                        {{ $t(appSettings.restrictRegistration ? 'message.restrict_registration_without_email_verification_is_bypassable' : 'message.restrict_registration_needs_email_verification') }}
+                        <a id="lnkEnforceEmailVerificationDocUrl" class="is-link" tabindex="0" :href="$2fauth.urls.enforceEmailVerificationDocUrl" target="_blank">
+                            ({{ $t('link.docs') }})
+                        </a>
+                    </div>
+                    <FormCheckbox v-model="appSettings.restrictRegistration" @update:model-value="val => saveSetting('restrictRegistration', val)" fieldName="restrictRegistration" :isDisabled="appSettings.disableRegistration || isRestrictRegistrationLocked" label="field.restrict_registration" help="field.restrict_registration.help" />
                         <!-- restrict list -->
                         <FormField v-model="appSettings.restrictList" @change:model-value="val => saveOrDeleteSetting('restrictList', val)" :errorMessage="fieldErrors.restrictList" fieldName="restrictList" :isDisabled="!appSettings.restrictRegistration || appSettings.disableRegistration" label="field.restrict_list" help="field.restrict_list.help" :isIndented="true" />
                         <!-- restrict rule -->

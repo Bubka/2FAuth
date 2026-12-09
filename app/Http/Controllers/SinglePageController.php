@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Events\ScanForNewReleaseCalled;
 use App\Facades\Settings;
+use App\Models\User;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\App;
@@ -44,6 +45,7 @@ class SinglePageController extends Controller
         $openidAuth          = config('services.openid.client_secret') ? true : false;
         $githubAuth          = config('services.github.client_secret') ? true : false;
         $installDocUrl       = config('2fauth.installDocUrl');
+        $EmailDocUrl         = config('2fauth.enforceEmailVerificationDocUrl');
         $ssoDocUrl           = config('2fauth.ssoDocUrl');
         $ssoConversionDocUrl = config('2fauth.ssoConversionDocUrl');
         $exportSchemaUrl     = config('2fauth.exportSchemaUrl');
@@ -53,6 +55,7 @@ class SinglePageController extends Controller
             'appConfig'   => collect([
                 'proxyAuth'      => $proxyAuth,
                 'proxyLogoutUrl' => $proxyLogoutUrl,
+                'emailVerificationEnforced' => User::isEmailVerificationEnforced(),
                 'sso'            => [
                     'openid' => $openidAuth,
                     'github' => $githubAuth,
@@ -60,10 +63,11 @@ class SinglePageController extends Controller
                 'subdirectory' => $subdir,
             ])->toJson(),
             'urls' => collect([
-                'installDocUrl'       => $installDocUrl,
-                'ssoDocUrl'           => $ssoDocUrl,
-                'ssoConversionDocUrl' => $ssoConversionDocUrl,
-                'exportSchemaUrl'     => $exportSchemaUrl,
+                'installDocUrl'                  => $installDocUrl,
+                'ssoDocUrl'                      => $ssoDocUrl,
+                'ssoConversionDocUrl'            => $ssoConversionDocUrl,
+                'exportSchemaUrl'                => $exportSchemaUrl,
+                'enforceEmailVerificationDocUrl' => $EmailDocUrl,
             ]),
             'defaultPreferences' => $defaultPreferences,
             'lockedPreferences'  => $lockedPreferences,

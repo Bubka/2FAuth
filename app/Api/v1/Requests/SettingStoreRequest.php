@@ -2,6 +2,7 @@
 
 namespace App\Api\v1\Requests;
 
+use App\Rules\EmailVerificationIsEnforced;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 
@@ -26,7 +27,9 @@ class SettingStoreRequest extends FormRequest
     {
         return [
             'key'   => 'required|alpha|max:128|unique:options,key',
-            'value' => 'required',
+            'value' => $this->input('key') === 'restrictRegistration'
+                ? ['required', new EmailVerificationIsEnforced]
+                : 'required',
         ];
     }
 }

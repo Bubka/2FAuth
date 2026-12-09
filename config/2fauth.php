@@ -71,6 +71,7 @@ return [
     'ssoDocUrl' => 'https://docs.2fauth.app/security/authentication/sso/',
     'ssoConversionDocUrl' => 'https://docs.2fauth.app/security/authentication/sso/#converting-an-sso-user-to-a-local-account',
     'exportSchemaUrl' => 'https://docs.2fauth.app/usage/migration/#export-schema',
+    'enforceEmailVerificationDocUrl' => 'https://docs.2fauth.app/getting-started/config/env-vars/#enforce_email_verification',
 
     /*
     |--------------------------------------------------------------------------

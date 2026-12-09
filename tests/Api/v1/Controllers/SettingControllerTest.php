@@ -251,6 +251,61 @@ class SettingControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_update_restrictRegistration_is_rejected_when_email_verification_is_not_enforced()
+    {
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PUT', '/api/v1/settings/restrictRegistration', ['value' => true])
+            ->assertStatus(422)
+            ->assertJsonValidationErrorFor('value');
+
+        $this->assertFalse((bool) Settings::get('restrictRegistration'));
+    }
+
+    #[Test]
+    public function test_update_restrictRegistration_is_accepted_when_email_verification_is_enforced()
+    {
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PUT', '/api/v1/settings/restrictRegistration', ['value' => true])
+            ->assertOk()
+            ->assertExactJson(['key' => 'restrictRegistration', 'value' => true]);
+
+        $this->assertTrue((bool) Settings::get('restrictRegistration'));
+    }
+
+    #[Test]
+    public function test_disabling_restrictRegistration_is_always_accepted()
+    {
+        $this->enforceEmailVerification();
+        Settings::set('restrictRegistration', true);
+        $this->enforceEmailVerification(false);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PUT', '/api/v1/settings/restrictRegistration', ['value' => false])
+            ->assertOk();
+
+        $this->assertFalse((bool) Settings::get('restrictRegistration'));
+    }
+
+    #[Test]
+    public function test_store_restrictRegistration_is_rejected_when_email_verification_is_not_enforced()
+    {
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/settings', ['key' => 'restrictRegistration', 'value' => true])
+            ->assertStatus(422)
+            ->assertJsonValidationErrorFor('value');
+    }
+
+    #[Test]
+    public function test_other_settings_are_not_affected_by_the_email_verification_enforcement()
+    {
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PUT', '/api/v1/settings/disableRegistration', ['value' => true])
+            ->assertOk();
+    }
+
+    #[Test]
     public function test_destroy_user_setting_returns_success()
     {
         Settings::set(self::USER_DEFINED_SETTING, self::USER_DEFINED_SETTING_VALUE);

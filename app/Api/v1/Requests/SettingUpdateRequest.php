@@ -2,6 +2,7 @@
 
 namespace App\Api\v1\Requests;
 
+use App\Rules\EmailVerificationIsEnforced;
 use App\Rules\IsValidEmailList;
 use App\Rules\IsValidRegex;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,6 +39,13 @@ class SettingUpdateRequest extends FormRequest
             $rule = [
                 'value' => [
                     new IsValidRegex,
+                ],
+            ];
+        } elseif ($routeParam == 'restrictRegistration') {
+            $rule = [
+                'value' => [
+                    'required',
+                    new EmailVerificationIsEnforced,
                 ],
             ];
         } else {
