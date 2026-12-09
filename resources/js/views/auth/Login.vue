@@ -7,11 +7,13 @@
     import { webauthnService } from '@/services/webauthn/webauthnService'
     import { useI18n } from 'vue-i18n'
     import { useErrorHandler } from '@2fauth/stores'
+    import { resolveLoginRedirect } from '@/router/loginRedirect'
 
     const errorHandler = useErrorHandler()
     const { t } = useI18n()
     const $2fauth = inject('2fauth')
     const router = useRouter()
+    const route = useRoute()
     const user = useUserStore()
     const notify = useNotify()
     const appSettings = useAppSettingsStore()
@@ -63,7 +65,7 @@
                 appSettings[key] = value
             }
 
-            router.push({ name: 'accounts' })
+            router.push(resolveLoginRedirect(router, route.query.redirect))
         })
         .catch(error => {
             if( error.response?.status === 401 ) {
@@ -100,7 +102,7 @@
                 appSettings[key] = value
             }
 
-            router.push({ name: 'accounts' })
+            router.push(resolveLoginRedirect(router, route.query.redirect))
         })
         .catch(error => {
             if ('webauthn' in error) {

@@ -1,6 +1,6 @@
 import authService from '@/services/authService'
 
-export default async function authGuard({ stores }) {
+export default async function authGuard({ to, stores }) {
     const { user, appSettings } = stores
 
     // No authenticated user on the front-end side, we try to
@@ -30,7 +30,9 @@ export default async function authGuard({ stores }) {
     }
 
     if (! user.isAuthenticated) {
-        return { name: 'login' }
+        return to.meta.restoreAfterLogin
+            ? { name: 'login', query: { redirect: to.fullPath } }
+            : { name: 'login' }
     }
 
     return true

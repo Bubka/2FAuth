@@ -1,28 +1,6 @@
 <script setup>
-    import Form from '@/components/formElements/Form'
-    import { useNotify } from '@2fauth/ui'
-    import { useUserStore } from '@/stores/user'
     import { LucideCheck } from '@lucide/vue'
     import { UseColorMode } from '@vueuse/components'
-
-    const notify = useNotify()
-    const form = reactive(new Form())
-    const user = useUserStore()
-
-    /**
-     * Submits the new link request to the backend
-     */
-    function ResendVerificationLink() {
-        notify.clear()
-
-        form.post('/user/email/verification-notification').then(response => {
-            notify.success({ text: t('notification.new_verification_link_sent') })
-        })
-    }
-
-    onBeforeRouteLeave(() => {
-        notify.clear()
-    })
 </script>
 
 <template>

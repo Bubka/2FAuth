@@ -22,7 +22,6 @@ use App\Http\Middleware\AddContentSecurityPolicyHeaders;
 use App\Http\Middleware\CustomCreateFreshApiToken;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\SetLanguage;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
@@ -64,13 +63,8 @@ Route::group(['middleware' => ['rejectIfDemoMode', 'throttle:10,1', 'forceLogout
  * Routes used by the email verification process
  */
 Route::get('user/verify', [SinglePageController::class, 'index'])->middleware('auth')->name('verification.notice');
-
-Route::get('user/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
-    $request->fulfill();
- 
-    return redirect('/accounts');
-})->middleware(['auth', 'signed'])->name('verification.verify');
-
+Route::post('user/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])->middleware(['signed:relative', 'throttle:6,1'])->name('verification.verify');
+Route::post('user/email/verify/{id}/{hash}/resend', [EmailVerificationController::class, 'resend'])->middleware(['rejectIfDemoMode', 'throttle:6,1'])->whereNumber('id')->name('verification.resend');
 Route::post('user/email/verification-notification', [EmailVerificationController::class, 'send'])->middleware(['behind-auth', 'throttle:6,1'])->name('verification.send');
 
 /**

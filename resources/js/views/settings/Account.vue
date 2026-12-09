@@ -129,6 +129,10 @@
         elRef.scrollIntoView({ behavior: 'smooth' })
     }
 
+    onMounted(() => {
+        user.refreshProfile()
+    })
+
     onBeforeRouteLeave((to) => {
         if (! to.name.startsWith('settings.') && to.name === 'login') {
             notify.clear()

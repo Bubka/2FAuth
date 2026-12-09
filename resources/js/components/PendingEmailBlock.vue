@@ -74,7 +74,7 @@
             <VueButton id="btnResendEmailChangeLink" nativeType="button" :color="'is-dark'" :isLoading="isBusy" @click="resend">
                 {{ $t('label.resend_confirmation_email') }}
             </VueButton>
-            <VueButton id="btnCancelEmailChange" nativeType="button" :color="'is-warning'" :isLoading="isBusy" @click="cancel">
+            <VueButton id="btnCancelEmailChange" nativeType="button" :color="'is-warning'" @click="cancel">
                 {{ $t('label.cancel_email_change') }}
             </VueButton>
         </div>

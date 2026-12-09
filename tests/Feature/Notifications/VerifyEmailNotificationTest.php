@@ -48,7 +48,7 @@ class VerifyEmailNotificationTest extends FeatureTestCase
         $url = (new VerifyEmail)->toMail($user)->actionUrl;
 
         $this->assertStringContainsString('/user/email/verify/' . $user->id . '/' . sha1($user->email), $url);
-        $this->assertTrue(URL::hasValidSignature(request()->create($url)));
+        $this->assertTrue(URL::hasValidSignature(request()->create($url), false));
     }
 
     #[Test]
