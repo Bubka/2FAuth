@@ -139,7 +139,8 @@ class PersonalAccessTokenControllerTest extends FeatureTestCase
     {
         DB::table('oauth_clients')->where('grant_types', 'like', '%personal_access%')->delete();
 
-        $this->actingAs($this->user, 'web-guard')
+        $this->withPasswordConfirmed()
+            ->actingAs($this->user, 'web-guard')
             ->json('POST', '/oauth/personal-access-tokens', [
                 'name' => 'token name',
             ])

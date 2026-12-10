@@ -37,6 +37,8 @@ class ManageWebauthnPermissionsTest extends FeatureTestCase
         $this->admin = User::factory()->administrator()->create([
             'password' => self::PASSWORD,
         ]);
+
+        $this->withPasswordConfirmed();
     }
 
     #[Test]

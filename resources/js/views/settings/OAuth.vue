@@ -10,6 +10,7 @@
     import { useI18n } from 'vue-i18n'
     import { useErrorHandler } from '@2fauth/stores'
     import { LucideCirclePlus, LucideCheck } from '@lucide/vue'
+    import ConfirmPassword from '@/components/ConfirmPassword.vue'
 
     const errorHandler = useErrorHandler()
     const { t } = useI18n()
@@ -25,6 +26,13 @@
     const createPATModalIsVisible = ref(false)
     const visibleToken = ref(null)
     const visibleTokenId = ref(null)
+    const tokenIdToRevoke = ref(null)
+    const showPasswordConfirmation = ref(false)
+    const action = ref('')
+    const actions = {
+        generatePAToken,
+        revokeToken
+    }
 
     const isDisabled = computed(() => {
         return (appSettings.enableSso && appSettings.useSsoOnly && ! appSettings.allowPatWhileSsoOnly) || user.authenticated_by_proxy || (appSettings.enableSso && !appSettings.useSsoOnly && !user.emailVerificationSatisfied)
@@ -93,7 +101,7 @@
      * Generate a fresh token
      */
     function generatePAToken() {
-        form.post('/oauth/personal-access-tokens')
+        form.post('/oauth/personal-access-tokens', {returnError: true})
         .then(response => {
             visibleToken.value = response.data.accessToken
             visibleTokenId.value = response.data.accessTokenId
@@ -101,19 +109,62 @@
             createPATModalIsVisible.value = false
             form.reset()
         })
+        .catch(handleSensitiveActionError)
     }
 
     /**
      * revoke a token (after confirmation)
      */
-    function revokeToken(tokenId) {
+    function revokeToken() {
         if(confirm(t('confirmation.revoke_token'))) {
-            userService.deletePersonalAccessToken(tokenId)
+            userService.deletePersonalAccessToken(tokenIdToRevoke.value, {returnError: true})
             .then(response => {
                 // Remove the revoked token from the collection
-                tokens.value = tokens.value.filter(a => a.id !== tokenId)
+                tokens.value = tokens.value.filter(a => a.id !== tokenIdToRevoke.value)
                 notify.success({ text: t('notification.token_revoked') })
             })
+            .catch(handleSensitiveActionError)
+        }
+    }
+
+    /**
+     * Run the action right away or after a password confirmation when the account requires it
+     */
+    function triggerAfterConfirmation(actionName) {
+        if (user.requiresPasswordConfirmation) {
+            action.value = actionName
+            showPasswordConfirmation.value = true
+        }
+        else {
+            actions[actionName]()
+        }
+    }
+
+    /**
+     * Trigger the action once the password has been confirmed
+     */
+    function act() {
+        showPasswordConfirmation.value = false
+        actions[action.value]()
+    }
+
+    /**
+     * Trigger a token revocation, after a password confirmation if needed
+     */
+    function triggerRevocation(tokenId) {
+        tokenIdToRevoke.value = tokenId
+        triggerAfterConfirmation('revokeToken')
+    }
+
+    /**
+     * Handle failures of requests protected by a password confirmation
+     */
+    function handleSensitiveActionError(error) {
+        if (error.response?.status === 423) {
+            notify.alert({ text: t('notification.password_confirmation_has_expired') })
+        }
+        else {
+            errorHandler.show(error)
         }
     }
 
@@ -166,7 +217,7 @@
     <StackLayout v-if="createPATModalIsVisible">
         <template #content>
             <FormWrapper title="heading.new_token">
-                <form @submit.prevent="generatePAToken" @keydown="form.onKeydown($event)">
+                <form @submit.prevent="triggerAfterConfirmation('generatePAToken')" @keydown="form.onKeydown($event)">
                     <FormField v-model="form.name" fieldName="name" :errorMessage="form.errors.get('name')" inputType="text" label="field.name" autofocus />
                     <div class="field is-grouped">
                         <div class="control">
@@ -217,7 +268,7 @@
                                 <button type="button" v-if="token.value" class="button tag" :class="mode != 'dark' ? 'is-link' : 'is-white'" @click.stop="copyToClipboard(token.value)">
                                     {{ $t('label.copy') }}
                                 </button>
-                                <button type="button" class="button tag" :class="mode === 'dark' ? 'is-dark':'is-white'" @click="revokeToken(token.id)" :title="$t('tooltip.revoke')">
+                                <button type="button" class="button tag" :class="mode === 'dark' ? 'is-dark':'is-white'" @click="triggerRevocation(token.id)" :title="$t('tooltip.revoke')">
                                     {{ $t('label.revoke') }}
                                 </button>
                             </UseColorMode>
@@ -253,4 +304,6 @@
             </VueFooter>
         </template>
     </StackLayout>
+    <!-- confirm password modal -->
+    <ConfirmPassword @confirmed="act" v-model:is-active="showPasswordConfirmation" />
 </template>

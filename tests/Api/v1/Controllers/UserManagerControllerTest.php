@@ -559,7 +559,8 @@ class UserManagerControllerTest extends FeatureTestCase
             '--provider' => config('guards.api-guard.provider', 'users'),
         ]);
 
-        $this->actingAs($this->user, 'api-guard')
+        $this->withPasswordConfirmed()
+            ->actingAs($this->user, 'api-guard')
             ->json('POST', '/oauth/personal-access-tokens', [
                 'name' => 'RandomTokenName',
             ])

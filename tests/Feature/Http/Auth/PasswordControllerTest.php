@@ -275,4 +275,38 @@ class PasswordControllerTest extends FeatureTestCase
             ])
             ->assertStatus(400);
     }
+
+    #[Test]
+    public function test_confirm_stores_the_confirmation_time_in_session()
+    {
+        $this->actingAs($this->user, 'web-guard')
+            ->json('POST', '/confirm-password', ['password' => self::PASSWORD])
+            ->assertOk()
+            ->assertSessionHas('auth.password_confirmed_at');
+    }
+
+    #[Test]
+    public function test_confirm_with_wrong_password_is_rejected()
+    {
+        $this->actingAs($this->user, 'web-guard')
+            ->json('POST', '/confirm-password', ['password' => self::NEW_PASSWORD])
+            ->assertUnauthorized()
+            ->assertSessionMissing('auth.password_confirmed_at');
+    }
+
+    #[Test]
+    public function test_confirm_without_password_is_rejected()
+    {
+        $this->actingAs($this->user, 'web-guard')
+            ->json('POST', '/confirm-password')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['password']);
+    }
+
+    #[Test]
+    public function test_confirm_is_rejected_for_guests()
+    {
+        $this->json('POST', '/confirm-password', ['password' => self::PASSWORD])
+            ->assertUnauthorized();
+    }
 }

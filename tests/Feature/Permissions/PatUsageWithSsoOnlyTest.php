@@ -51,7 +51,8 @@ class PatUsageWithSsoOnlyTest extends FeatureTestCase
             '--no-interaction' => true,
         ]);
 
-        $token = $this->actingAs($this->user, 'web-guard')
+        $token = $this->withPasswordConfirmed()
+            ->actingAs($this->user, 'web-guard')
             ->json('POST', '/oauth/personal-access-tokens', ['name' => 'RandomTokenName'])
             ->assertOk()
             ->json('accessToken');

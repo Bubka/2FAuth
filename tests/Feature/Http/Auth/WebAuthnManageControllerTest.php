@@ -147,7 +147,8 @@ class WebAuthnManageControllerTest extends FeatureTestCase
     #[Test]
     public function test_delete_returns_no_content()
     {
-        $response = $this->actingAs($this->user, 'web-guard')
+        $response = $this->withPasswordConfirmed()
+            ->actingAs($this->user, 'web-guard')
             ->json('DELETE', '/webauthn/credentials/sdCKktnsdK')
             ->assertNoContent();
     }

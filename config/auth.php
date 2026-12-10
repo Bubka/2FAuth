@@ -159,6 +159,6 @@ return [
     |
     */
 
-    'password_timeout' => 30,
+    'password_timeout' => 120,
 
 ];

@@ -39,6 +39,14 @@ abstract class FeatureTestCase extends BaseTestCase
     }
 
     /**
+     * Mark the session as having just confirmed its password (see the password.confirm middleware).
+     */
+    protected function withPasswordConfirmed() : static
+    {
+        return $this->withSession(['auth.password_confirmed_at' => now()->unix()]);
+    }
+
+    /**
      * Issue a personal access token to the user and return the bearer value.
      */
     protected function createPersonalAccessToken(User $user) : string

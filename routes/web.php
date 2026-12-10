@@ -98,10 +98,10 @@ Route::middleware(['behind-auth', 'rejectIfReverseProxy'])->group(function () {
     Route::middleware(['verified'])->group(function () {
         // Following routes are also forbidden to regular users when "SSO only" is enabled, but using Authorization gates
         Route::get('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'forUser'])->name('passport.personal.tokens.index');
-        Route::post('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'store'])->name('passport.personal.tokens.store');
-        Route::delete('oauth/personal-access-tokens/{token_id}', [PersonalAccessTokenController::class, 'destroy'])->name('passport.personal.tokens.destroy');
 
-        Route::middleware(['password.confirm','throttle:25,1'])->group(function () {
+        Route::middleware(['password.confirm', 'throttle:25,1'])->group(function () {
+            Route::post('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'store'])->name('passport.personal.tokens.store');
+            Route::delete('oauth/personal-access-tokens/{token_id}', [PersonalAccessTokenController::class, 'destroy'])->name('passport.personal.tokens.destroy');
             Route::post('webauthn/register/options', [WebAuthnRegisterController::class, 'options'])->name('webauthn.register.options');
             Route::post('webauthn/register', [WebAuthnRegisterController::class, 'register'])->name('webauthn.register');
             Route::delete('webauthn/credentials/{credential}', [WebAuthnManageController::class, 'delete'])->name('webauthn.credentials.delete');

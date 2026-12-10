@@ -3,10 +3,23 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Auth\Middleware\RequirePassword as Middleware;
+use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Auth;
 
 class RequirePassword extends Middleware
 {
+    /**
+     * Create a new middleware instance.
+     *
+     * Laravel only injects the password_timeout config value in its own middleware class,
+     * not in subclasses, so it has to be forwarded explicitly.
+     */
+    public function __construct(ResponseFactory $responseFactory, UrlGenerator $urlGenerator)
+    {
+        parent::__construct($responseFactory, $urlGenerator, config('auth.password_timeout'));
+    }
+
     /**
      * Determine if the confirmation timeout has expired.
      *
@@ -16,7 +29,8 @@ class RequirePassword extends Middleware
      */
     protected function shouldConfirmPassword($request, $passwordTimeoutSeconds = null) : bool
     {
-        if (Auth::getDefaultDriver() === 'reverse-proxy-guard' || $request->user()->oauth_provider) {
+        // Proxy-authenticated and SSO accounts have no usable password to confirm
+        if (Auth::getDefaultDriver() === 'reverse-proxy-guard' || $request->user()->isPasswordUsageForbidden()) {
             return false;
         }
 

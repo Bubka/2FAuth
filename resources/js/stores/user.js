@@ -27,6 +27,21 @@ export const useUserStore = defineStore('user', {
     getters: {
         isAuthenticated() {
             return this.name != undefined
+        },
+
+        /**
+         * Tells if sensitive actions must be preceded by a password confirmation.
+         * Proxy-authenticated and SSO accounts have no usable password. SSO administrators do
+         * when SSO is disabled. This must mirror User::isPasswordUsageForbidden() on the backend.
+         */
+        requiresPasswordConfirmation() {
+            if (this.authenticated_by_proxy) {
+                return false
+            }
+
+            const appSettings = useAppSettingsStore()
+
+            return ! (this.oauth_provider && ! (this.isAdmin && ! appSettings.enableSso))
         }
     },
 

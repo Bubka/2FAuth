@@ -54,12 +54,12 @@
      * Register a new security device
      */
     function register() {
-        isRegistering.value = true
-
         if (isDisabled.value == true) {
             notify.warn({text: t('error.unsupported_with_reverseproxy') })
             return false
         }
+
+        isRegistering.value = true
 
         webauthnService.register().then((response) => {
             router.push({ name: 'settings.webauthn.editCredential', params: { credentialId: JSON.parse(response.config.data).id } })
@@ -91,7 +91,7 @@
      */
     function revokeCredential() {
         if(confirm(t('confirmation.revoke_device'))) {
-            userService.revokeWebauthnDevice(credentialIdToRevoke.value).then(response => {
+            userService.revokeWebauthnDevice(credentialIdToRevoke.value, {returnError: true}).then(response => {
                 // Remove the revoked credential from the collection
                 credentials.value = credentials.value.filter(a => a.id !== credentialIdToRevoke.value)
 
@@ -102,7 +102,15 @@
                 }
 
                 notify.success({ text: t('notification.device_revoked') })
-            });
+            })
+            .catch(error => {
+                if (error.response?.status === 423) {
+                    notify.alert({ text: t('notification.password_confirmation_has_expired') })
+                }
+                else {
+                    errorHandler.show(error)
+                }
+            })
         }
     }
 
@@ -157,22 +165,28 @@
      * trigger a password confirmation for passkey registration
      */
     function triggerConfirmForRegistration() {
-        if ((appSettings.enableSso && user.oauth_provider) || user.authenticated_by_proxy) {
-            register()
-        }
-        else {
-            action.value = 'register'
-            showPasswordConfirmation.value = true
-        }
+        triggerAfterConfirmation('register')
     }
     
     /**
      * trigger a password confirmation for passkey deletion
      */
     function triggerConfirmForRevocation(credentialId) {
-        action.value = 'revokeCredential'
         credentialIdToRevoke.value = credentialId
-        showPasswordConfirmation.value = true
+        triggerAfterConfirmation('revokeCredential')
+    }
+
+    /**
+     * Run the action right away or after a password confirmation when the account requires it
+     */
+    function triggerAfterConfirmation(actionName) {
+        if (user.requiresPasswordConfirmation) {
+            action.value = actionName
+            showPasswordConfirmation.value = true
+        }
+        else {
+            actions[actionName]()
+        }
     }
 
     onBeforeRouteLeave((to) => {

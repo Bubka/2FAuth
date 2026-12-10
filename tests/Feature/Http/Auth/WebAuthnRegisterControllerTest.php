@@ -29,6 +29,8 @@ class WebAuthnRegisterControllerTest extends FeatureTestCase
         parent::setUp();
 
         $this->user = User::factory()->create();
+
+        $this->withPasswordConfirmed();
     }
 
     #[Test]

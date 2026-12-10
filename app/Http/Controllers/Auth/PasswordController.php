@@ -60,17 +60,18 @@ class PasswordController extends Controller
      */
     public function confirm(ConfirmPasswordRequest $request) : JsonResponse
     {
-        if (! Hash::check($request->password, $request->user()->password)) {
-            Log::notice(sprintf('User #%s failed to confirm its password', $request->user()));
-            
+        $user = $request->user();
+
+        if (! Hash::check($request->password, $user->password)) {
+            Log::notice(sprintf('User #%s failed to confirm its password', $user->id));
+
             return response()->json(['message' => 'unauthorized'], Response::HTTP_UNAUTHORIZED);
-            
         }
-     
+
         $request->session()->passwordConfirmed();
 
-        Log::info(sprintf('password confirmed by user #%s', $request->user()));
-        
+        Log::info(sprintf('Password confirmed by user #%s', $user->id));
+
         return response()->json(['message' => __('password confirmed')]);
     }
 }
