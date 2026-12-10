@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ConfirmPasswordRequest;
 use App\Http\Requests\UserPatchPwdRequest;
 use App\Services\Auth\BrowserApiTokenBinding;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -51,5 +53,24 @@ class PasswordController extends Controller
         }
 
         return response()->json(['message' => __('notification.password_successfully_changed')]);
+    }
+
+    /**
+     * Confirm the user's password
+     */
+    public function confirm(ConfirmPasswordRequest $request) : JsonResponse
+    {
+        if (! Hash::check($request->password, $request->user()->password)) {
+            Log::notice(sprintf('User #%s failed to confirm its password', $request->user()));
+            
+            return response()->json(['message' => 'unauthorized'], Response::HTTP_UNAUTHORIZED);
+            
+        }
+     
+        $request->session()->passwordConfirmed();
+
+        Log::info(sprintf('password confirmed by user #%s', $request->user()));
+        
+        return response()->json(['message' => __('password confirmed')]);
     }
 }

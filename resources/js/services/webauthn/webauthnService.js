@@ -51,7 +51,12 @@ class WebauthnService {
             return Promise.reject(err)
         }
 
-        const registerOptions = await webClient.post('/webauthn/register/options').then(response => response.data)
+        const registerOptions = await webClient.post('/webauthn/register/options', [], { returnError: true })
+            .then(response => response.data)
+            .catch(error => {
+                throw error
+            })
+
         const publicKey = WebauthnService.parseIncomingServerOptions(registerOptions)
         
         let options = { publicKey }

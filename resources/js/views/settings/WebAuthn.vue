@@ -9,7 +9,8 @@
     import { UseColorMode } from '@vueuse/components'
     import { useI18n } from 'vue-i18n'
     import { useErrorHandler } from '@2fauth/stores'
-    import { LucideCirclePlus } from '@lucide/vue'
+    import { LucideCirclePlus, LucideLoaderCircle } from '@lucide/vue'
+    import ConfirmPassword from '@/components/ConfirmPassword.vue'
 
     const errorHandler = useErrorHandler()
     const { t } = useI18n()
@@ -22,7 +23,15 @@
     const activeLoginForm = useStorage($2fauth.prefix + 'activeLoginForm', 'legacy')
 
     const credentials = ref([])
+    const credentialIdToRevoke = ref(null)
+    const isRegistering = ref(false)
     const isFetching = ref(false)
+    const showPasswordConfirmation = ref(false)
+    const action = ref('')
+    const actions = {
+        register,
+        revokeCredential
+    }
 
     // Administrators keep WebAuthn when authentication is restricted to SSO only
     const isDisabled = computed(() => {
@@ -45,6 +54,8 @@
      * Register a new security device
      */
     function register() {
+        isRegistering.value = true
+
         if (isDisabled.value == true) {
             notify.warn({text: t('error.unsupported_with_reverseproxy') })
             return false
@@ -60,23 +71,29 @@
                 }
                 else notify.alert({ text: t(error.message) })
             }
-            else if( error.response?.status === 422 ) {
+            else if (error.response?.status === 422) {
                 notify.alert({ text: error.response.data.message })
+            }
+            else if (error.response?.status === 423) {
+                notify.alert({ text: t('notification.password_confirmation_has_expired') })
             }
             else {
                 errorHandler.show(error)
             }
+        })
+        .finally(() => {
+            isRegistering.value = false
         })
     }
 
     /**
      * revoke a credential
      */
-    function revokeCredential(credentialId) {
+    function revokeCredential() {
         if(confirm(t('confirmation.revoke_device'))) {
-            userService.revokeWebauthnDevice(credentialId).then(response => {
+            userService.revokeWebauthnDevice(credentialIdToRevoke.value).then(response => {
                 // Remove the revoked credential from the collection
-                credentials.value = credentials.value.filter(a => a.id !== credentialId)
+                credentials.value = credentials.value.filter(a => a.id !== credentialIdToRevoke.value)
 
                 // Then we disable the useWebauthnOnly preference which is relevant
                 // only when at least one device is registered
@@ -128,6 +145,36 @@
         activeLoginForm.value = 'webauthn'
     }
 
+    /**
+     * trigger a method ater confirmation
+     */
+    function act() {
+        showPasswordConfirmation.value = false
+        actions[action.value]()
+    }
+
+    /**
+     * trigger a password confirmation for passkey registration
+     */
+    function triggerConfirmForRegistration() {
+        if ((appSettings.enableSso && user.oauth_provider) || user.authenticated_by_proxy) {
+            register()
+        }
+        else {
+            action.value = 'register'
+            showPasswordConfirmation.value = true
+        }
+    }
+    
+    /**
+     * trigger a password confirmation for passkey deletion
+     */
+    function triggerConfirmForRevocation(credentialId) {
+        action.value = 'revokeCredential'
+        credentialIdToRevoke.value = credentialId
+        showPasswordConfirmation.value = true
+    }
+
     onBeforeRouteLeave((to) => {
         if (! to.name.startsWith('settings.')) {
             notify.clear()
@@ -157,8 +204,10 @@
                     {{ $t('message.security_devices_legend')}}
                 </div>
                 <div class="mt-3">
-                    <a tabindex="0" class="is-link" @click="register" @keyup.enter="register">
-                        <LucideCirclePlus />&nbsp;{{ $t('link.register_a_new_device')}}
+                    <a tabindex="0" class="is-link" @click="triggerConfirmForRegistration" @keyup.enter="triggerConfirmForRegistration">
+                        <LucideLoaderCircle v-if="isRegistering" class="spinning" />
+                        <LucideCirclePlus v-else />
+                        &nbsp;{{ $t('link.register_a_new_device')}}
                     </a>
                 </div>
                 <!-- credentials list -->
@@ -166,7 +215,7 @@
                     <div v-for="credential in credentials" :key="credential.id" class="group-item is-size-5 is-size-6-mobile">
                         {{ displayName(credential) }}
                         <!-- revoke link -->
-                        <button type="button" class="button tag is-pulled-right" :class="mode === 'dark' ? 'is-dark':'is-white'" @click="revokeCredential(credential.id)" :title="$t('tooltip.revoke')">
+                        <button type="button" class="button tag is-pulled-right" :class="mode === 'dark' ? 'is-dark':'is-white'" @click="triggerConfirmForRevocation(credential.id)" :title="$t('tooltip.revoke')">
                             {{ $t('label.revoke') }}
                         </button>
                     </div>
@@ -208,4 +257,7 @@
             </VueFooter>
         </template>
     </StackLayout>
+    <!-- confirm password modal -->
+    <ConfirmPassword @confirmed="act" v-model:is-active="showPasswordConfirmation">
+    </ConfirmPassword>
 </template>

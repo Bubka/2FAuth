@@ -24,6 +24,7 @@ use App\Http\Middleware\RejectIfSsoDisabled;
 use App\Http\Middleware\RejectIfSsoOnly;
 use App\Http\Middleware\RejectIfSsoOnlyAndNotForAdmin;
 use App\Http\Middleware\RejectPatIfNotAllowed;
+use App\Http\Middleware\RequirePassword;
 use App\Http\Middleware\SetLanguage;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
@@ -130,7 +131,7 @@ class Kernel extends HttpKernel
         'kickOutInactiveUser'                  => KickOutInactiveUser::class,
         'forceLogout'                          => ForceLogout::class,
         'setLanguage'                          => SetLanguage::class,
-        // 'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
+        'password.confirm'                     => RequirePassword::class,
         'signed'                               => ValidateSignature::class,
     ];
 

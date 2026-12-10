@@ -101,13 +101,17 @@ Route::middleware(['behind-auth', 'rejectIfReverseProxy'])->group(function () {
         Route::post('oauth/personal-access-tokens', [PersonalAccessTokenController::class, 'store'])->name('passport.personal.tokens.store');
         Route::delete('oauth/personal-access-tokens/{token_id}', [PersonalAccessTokenController::class, 'destroy'])->name('passport.personal.tokens.destroy');
 
-        Route::post('webauthn/register/options', [WebAuthnRegisterController::class, 'options'])->name('webauthn.register.options');
-        Route::post('webauthn/register', [WebAuthnRegisterController::class, 'register'])->name('webauthn.register');
+        Route::middleware(['password.confirm','throttle:25,1'])->group(function () {
+            Route::post('webauthn/register/options', [WebAuthnRegisterController::class, 'options'])->name('webauthn.register.options');
+            Route::post('webauthn/register', [WebAuthnRegisterController::class, 'register'])->name('webauthn.register');
+            Route::delete('webauthn/credentials/{credential}', [WebAuthnManageController::class, 'delete'])->name('webauthn.credentials.delete');
+        });
         Route::get('webauthn/credentials', [WebAuthnManageController::class, 'index'])->name('webauthn.credentials.index');
         Route::patch('webauthn/credentials/{credential}/name', [WebAuthnManageController::class, 'rename'])->name('webauthn.credentials.rename');
-        Route::delete('webauthn/credentials/{credential}', [WebAuthnManageController::class, 'delete'])->name('webauthn.credentials.delete');
     });
 });
+
+Route::post('/confirm-password', [PasswordController::class, 'confirm'])->middleware(['auth', 'throttle:15,1']);
 
 /**
  * Routes protected by an authentication guard and restricted to administrators
