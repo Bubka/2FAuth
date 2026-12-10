@@ -60,6 +60,8 @@ class WebAuthnRecoveryController extends Controller
                         $user->flushCredentials();
                     }
 
+                    $user->revokePersonalAccessTokens();
+
                     if (! $user->hasVerifiedEmail()) {
                         $user->markEmailAsVerified();
                     }

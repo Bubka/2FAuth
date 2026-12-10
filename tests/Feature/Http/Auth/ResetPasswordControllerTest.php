@@ -252,4 +252,40 @@ class ResetPasswordControllerTest extends FeatureTestCase
 
         Event::assertDispatched(OtherDeviceLogout::class);
     }
+
+    #[Test]
+    public function test_reset_password_revokes_the_personal_access_tokens_of_the_user_only()
+    {
+        Notification::fake();
+        $this->user = User::factory()->create();
+        $pat        = $this->createPersonalAccessToken($this->user);
+        $otherPat   = $this->createPersonalAccessToken(User::factory()->create());
+        $token      = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])->assertOk();
+
+        $this->assertFalse($this->personalAccessTokenIsAccepted($pat));
+        $this->assertTrue($this->personalAccessTokenIsAccepted($otherPat));
+    }
+
+    #[Test]
+    public function test_failed_reset_password_keeps_the_personal_access_tokens()
+    {
+        $this->user = User::factory()->create();
+        $pat        = $this->createPersonalAccessToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => 'invalid-token',
+        ])->assertStatus(422);
+
+        $this->assertTrue($this->personalAccessTokenIsAccepted($pat));
+    }
 }

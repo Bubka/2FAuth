@@ -57,6 +57,17 @@ class SsoConversionControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_convert_revokes_the_personal_access_tokens()
+    {
+        $pat   = $this->createPersonalAccessToken($this->sso);
+        $token = Password::broker('sso-conversion')->createToken($this->sso);
+
+        $this->json('POST', '/user/sso/convert', $this->payload($token))->assertOk();
+
+        $this->assertFalse($this->personalAccessTokenIsAccepted($pat));
+    }
+
+    #[Test]
     public function test_convert_resets_the_email_verification_and_sends_a_verification_link()
     {
         Notification::fake();

@@ -198,13 +198,7 @@ class UserManagerController extends Controller
 
         $this->authorize('update', $user);
 
-        $tokens = $user->tokens()->get();
-
-        $tokens->load('client')->filter(function ($token) {
-            return $token->client->personal_access_client && ! $token->revoked;
-        })->each(function ($token) {
-            $token->revoke();
-        });
+        $user->revokePersonalAccessTokens();
 
         Log::info(sprintf('All personal access tokens for User ID #%s have been revoked', $user->id));
 

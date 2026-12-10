@@ -189,6 +189,21 @@ class UserManagerControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_resetPassword_revokes_the_personal_access_tokens_of_the_user()
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+        $pat  = $this->createPersonalAccessToken($user);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/password/reset')
+            ->assertOk();
+
+        $this->assertFalse($this->personalAccessTokenIsAccepted($pat));
+    }
+
+    #[Test]
     public function test_resetPassword_of_sso_account_returns_error_and_keeps_password()
     {
         Notification::fake();

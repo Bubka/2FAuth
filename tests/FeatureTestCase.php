@@ -8,6 +8,7 @@ use App\Models\TwoFAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Laravel\Passport\ClientRepository;
 
 abstract class FeatureTestCase extends BaseTestCase
 {
@@ -35,6 +36,32 @@ abstract class FeatureTestCase extends BaseTestCase
     protected function enforceEmailVerification(bool $enforce = true) : void
     {
         config(['2fauth.config.enforceEmailVerification' => $enforce]);
+    }
+
+    /**
+     * Issue a personal access token to the user and return the bearer value.
+     */
+    protected function createPersonalAccessToken(User $user) : string
+    {
+        $clients = app(ClientRepository::class);
+
+        try {
+            $clients->personalAccessClient($user->getProviderName());
+        } catch (\RuntimeException) {
+            $clients->createPersonalAccessGrantClient(config('app.name'), $user->getProviderName());
+        }
+
+        return $user->createToken('test')->accessToken;
+    }
+
+    /**
+     * Say if the personal access token is still accepted by the API.
+     */
+    protected function personalAccessTokenIsAccepted(string $token) : bool
+    {
+        app('auth')->forgetGuards();
+
+        return $this->withToken($token)->json('GET', '/api/v1/user')->getStatusCode() === 200;
     }
 
     /**

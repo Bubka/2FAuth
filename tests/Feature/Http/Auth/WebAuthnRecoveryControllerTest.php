@@ -151,6 +151,34 @@ class WebAuthnRecoveryControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_recover_revokes_the_personal_access_tokens()
+    {
+        $pat = $this->createPersonalAccessToken($this->user);
+
+        $this->json('POST', '/webauthn/recover', [
+            'token'    => self::ACTUAL_TOKEN_VALUE,
+            'email'    => $this->user->email,
+            'password' => UserFactory::USER_PASSWORD,
+        ])->assertOk();
+
+        $this->assertFalse($this->personalAccessTokenIsAccepted($pat));
+    }
+
+    #[Test]
+    public function test_failed_recover_keeps_the_personal_access_tokens()
+    {
+        $pat = $this->createPersonalAccessToken($this->user);
+
+        $this->json('POST', '/webauthn/recover', [
+            'token'    => self::ACTUAL_TOKEN_VALUE,
+            'email'    => $this->user->email,
+            'password' => 'bad_password',
+        ])->assertStatus(401);
+
+        $this->assertTrue($this->personalAccessTokenIsAccepted($pat));
+    }
+
+    #[Test]
     public function test_recover_resets_useWebauthnOnly_user_preference()
     {
         $this->user['preferences->useWebauthnOnly'] = true;

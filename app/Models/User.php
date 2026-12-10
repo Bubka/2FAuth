@@ -171,6 +171,19 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     }
 
     /**
+     * Revoke all the personal access tokens of the user.
+     */
+    public function revokePersonalAccessTokens() : void
+    {
+        $this->tokens()
+            ->with('client')
+            ->where('revoked', false)
+            ->get()
+            ->filter(fn (Token $token) : bool => $token->client->hasGrantType('personal_access'))
+            ->each(fn (Token $token) => $token->revoke());
+    }
+
+    /**
      * Reset user password with a 12 chars random string.
      *
      * @return void

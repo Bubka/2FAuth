@@ -20,6 +20,7 @@ use App\Listeners\Authentication\VisitedByProxyUserListener;
 use App\Listeners\CleanIconStorage;
 use App\Listeners\DeleteEmailChangeRequest;
 use App\Listeners\DeleteRevokedTwoFAccountUserFavorites;
+use App\Listeners\RevokePersonalAccessTokens;
 use App\Listeners\DeleteRevokedTwoFAccountUserOrders;
 use App\Listeners\DeleteTwoFAccountOtpLogs;
 use App\Listeners\DeleteTwoFAccountUserOrders;
@@ -62,6 +63,7 @@ class EventServiceProvider extends ServiceProvider
         ],
         PasswordReset::class => [
             DeleteEmailChangeRequest::class,
+            RevokePersonalAccessTokens::class,
         ],
         OtpGenerated::class => [
             LogOtpGeneration::class,
