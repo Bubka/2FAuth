@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Auth\BrowserApiTokenBinding;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -61,8 +62,9 @@ class ResetPasswordController extends Controller
     {
         $this->laravelUiResetPassword($user, $password);
 
-        // Other sessions must not survive the password rotation
+        // Other sessions must not survive the password rotation, but the current one must keep its API access
         Auth::logoutOtherDevices($password);
+        app(BrowserApiTokenBinding::class)->refreshCookie(request());
 
         if (! $user->hasVerifiedEmail()) {
             $user->markEmailAsVerified();

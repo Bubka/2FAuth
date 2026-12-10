@@ -32,7 +32,7 @@ return [
     |
     */
 
-    'lifetime' => 1 * (60 * 24 * 90),
+    'lifetime' => 1 * (60 * 24 * 7),
     // 'lifetime' => (int) env('SESSION_LIFETIME', 1 * (60 * 24 * 90)),
 
     'expire_on_close' => false,

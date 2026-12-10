@@ -15,6 +15,7 @@ use App\Listeners\Authentication\FailedLoginListener;
 use App\Listeners\Authentication\LoginListener;
 use App\Listeners\Authentication\LogoutListener;
 use App\Listeners\Authentication\OtherDeviceLogoutListener;
+use App\Listeners\Authentication\RevokeBrowserApiToken;
 use App\Listeners\Authentication\VisitedByProxyUserListener;
 use App\Listeners\CleanIconStorage;
 use App\Listeners\DeleteEmailChangeRequest;
@@ -35,6 +36,7 @@ use App\Listeners\SendTwoFAccountShareRevokedNotification;
 use App\Listeners\ToggleIconReplicationToDatabase;
 use App\Models\User;
 use App\Observers\UserObserver;
+use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -105,6 +107,10 @@ class EventServiceProvider extends ServiceProvider
         ],
         Logout::class => [
             LogoutListener::class,
+            RevokeBrowserApiToken::class,
+        ],
+        CurrentDeviceLogout::class => [
+            RevokeBrowserApiToken::class,
         ],
         OtherDeviceLogout::class => [
             OtherDeviceLogoutListener::class,

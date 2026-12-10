@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UserPatchPwdRequest;
+use App\Services\Auth\BrowserApiTokenBinding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +18,7 @@ class PasswordController extends Controller
      *
      * @return JsonResponse
      */
-    public function update(UserPatchPwdRequest $request)
+    public function update(UserPatchPwdRequest $request, BrowserApiTokenBinding $binding)
     {
         $user      = $request->user();
         $validated = $request->validated();
@@ -43,8 +44,9 @@ class PasswordController extends Controller
             Password::broker()->deleteToken($user);
             $user->emailChangeRequest()->delete();
 
-            // Other sessions must not survive the password rotation
+            // Other sessions must not survive the password rotation, but the current one must keep its API access
             Auth::logoutOtherDevices($validated['password']);
+            $binding->refreshCookie($request);
             Log::info(sprintf('Password of user ID #%s updated', $user->id));
         }
 

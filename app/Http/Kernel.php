@@ -27,6 +27,7 @@ use App\Http\Middleware\RejectPatIfNotAllowed;
 use App\Http\Middleware\SetLanguage;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
+use App\Http\Middleware\ValidateBrowserApiToken;
 use App\Http\Middleware\ValidateSignature;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -96,6 +97,7 @@ class Kernel extends HttpKernel
         'api.v1' => [
             RejectCrossOriginProxyRequests::class,
             ThrottleRequests::class . ':api',
+            ValidateBrowserApiToken::class,
             SubstituteBindings::class,
             KickOutInactiveUser::class,
             LogUserLastSeen::class,
