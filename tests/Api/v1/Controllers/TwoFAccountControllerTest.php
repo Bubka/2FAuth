@@ -2906,6 +2906,22 @@ class TwoFAccountControllerTest extends FeatureTestCase
             ->assertJsonMissingPath('is_shared')
             ->assertJsonMissingPath('is_shared_with_all');
     }
+    
+    #[Test]
+    public function test_preview_rejects_oversized_uri_quickly()
+    {
+        $uri = 'otpauth://totp/Probe:worker?secret=JBSWY3DPEHPK3PXP&issuer=Probe&period='
+            . str_repeat('0', 200000) . 'x';
+
+        $start = microtime(true);
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('POST', '/api/v1/twofaccounts/preview', ['uri' => $uri])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('uri');
+
+        $this->assertLessThan(1.0, microtime(true) - $start);
+    }
 
     #[Test]
     public function test_preview_with_invalid_data_returns_validation_error()

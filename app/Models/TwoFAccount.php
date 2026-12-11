@@ -103,6 +103,8 @@ class TwoFAccount extends Model
 
     const FAKE_ID = -2;
 
+    public const URI_MAX_LENGTH = 2048;
+
     /**
      * List of OTP types supported by 2FAuth
      */
@@ -634,6 +636,12 @@ class TwoFAccount extends Model
      */
     public function fillWithURI(string $uri, bool $isSteamTotp = false, bool $skipIconFetching = false)
     {
+        if (strlen($uri) > self::URI_MAX_LENGTH) {
+            throw ValidationException::withMessages([
+                'uri' => __('validation.max.string', ['attribute' => 'uri', 'max' => self::URI_MAX_LENGTH]),
+            ]);
+        }
+
         $sanitizedUri = $this->sanitizeUri($uri);
 
         // First we instanciate the OTP generator

@@ -2,6 +2,7 @@
 
 namespace App\Api\v1\Requests;
 
+use App\Models\TwoFAccount;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 
@@ -25,7 +26,7 @@ class TwoFAccountUriRequest extends FormRequest
     public function rules()
     {
         return [
-            'uri'        => 'required|string|regex:/^otpauth:\/\/[h,t]otp\//i',
+            'uri'        => 'bail|required|string|max:'.TwoFAccount::URI_MAX_LENGTH.'|regex:/^otpauth:\/\/[h,t]otp\//i',
             'custom_otp' => 'string|in:steamtotp',
         ];
     }
