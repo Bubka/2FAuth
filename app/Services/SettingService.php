@@ -7,6 +7,8 @@ use App\Exceptions\DbEncryptionException;
 use App\Models\Option;
 use App\Models\TwoFAccountShare;
 use Exception;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -34,15 +36,43 @@ class SettingService
     public const CACHE_ITEM_NAME = 'adminOptions';
 
     /**
+     * Name of the lock that serializes cache publications made by set() and delete()
+     */
+    private const CACHE_LOCK_NAME = 'adminOptions:lock';
+
+    /**
+     * Max time (in seconds) a lock can be held, and max time to wait for it
+     */
+    private const CACHE_LOCK_SECONDS = 10;
+
+    private const CACHE_LOCK_WAIT_SECONDS = 5;
+
+    /**
      * Constructor
      */
     public function __construct()
     {
-        $this->settings = Cache::remember(self::CACHE_ITEM_NAME, now()->addMinutes($this->minutes), function () {
-            self::build();
+        $cached = Cache::get(self::CACHE_ITEM_NAME);
 
-            return $this->settings;
-        });
+        if ($cached instanceof Collection) {
+            $this->settings = $cached;
+
+            return;
+        }
+
+        // Cold cache: build a snapshot from the database and publish it ONLY if no
+        // other process has published one meanwhile. A fill that started before a
+        // set()/delete() must never overwrite the fresher value they put in cache.
+        self::build();
+
+        if (! Cache::add(self::CACHE_ITEM_NAME, $this->settings, now()->addMinutes($this->minutes))) {
+            $cached = Cache::get(self::CACHE_ITEM_NAME);
+
+            if ($cached instanceof Collection) {
+                // Someone published first, its snapshot is at least as fresh as ours
+                $this->settings = $cached;
+            }
+        }
     }
 
     /**
@@ -188,8 +218,27 @@ class SettingService
      */
     private function buildAndCache()
     {
-        self::build();
-        Cache::put(self::CACHE_ITEM_NAME, $this->settings, now()->addMinutes($this->minutes));
+        $publish = function () {
+            // The database read happens inside the critical section, after the
+            // caller's write, so the last process to publish holds the latest state.
+            self::build();
+            Cache::put(self::CACHE_ITEM_NAME, $this->settings, now()->addMinutes($this->minutes));
+        };
+
+        if (! Cache::getStore() instanceof LockProvider) {
+            $publish();
+
+            return;
+        }
+
+        try {
+            Cache::lock(self::CACHE_LOCK_NAME, self::CACHE_LOCK_SECONDS)
+                ->block(self::CACHE_LOCK_WAIT_SECONDS, $publish);
+        } catch (LockTimeoutException $exception) {
+            // Better publish without the lock than leave the cache out of date
+            Log::warning(sprintf('Could not acquire the %s lock, settings cache published without it', self::CACHE_LOCK_NAME));
+            $publish();
+        }
     }
 
     /**

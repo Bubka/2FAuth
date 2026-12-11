@@ -333,19 +333,23 @@ class SettingServiceTest extends FeatureTestCase
     #[Test]
     public function test_cache_is_requested_at_instanciation()
     {
-        Cache::shouldReceive('remember')
+        Cache::shouldReceive('get')
             ->andReturn(collect([]));
 
         $settingService = new SettingService;
 
-        Cache::shouldHaveReceived('remember');
+        Cache::shouldHaveReceived('get');
     }
 
     #[Test]
     public function test_cache_is_updated_when_setting_is_set()
     {
-        Cache::shouldReceive('remember', 'put')
-            ->andReturn(collect([]), true);
+        Cache::shouldReceive('get')
+            ->andReturn(collect([]));
+        Cache::shouldReceive('getStore')
+            ->andReturn(new \stdClass);
+        Cache::shouldReceive('put')
+            ->andReturn(true);
 
         $settingService = new SettingService;
         $settingService->set(self::SETTING_NAME, self::SETTING_VALUE_STRING);
@@ -356,8 +360,12 @@ class SettingServiceTest extends FeatureTestCase
     #[Test]
     public function test_cache_is_updated_when_setting_is_deleted()
     {
-        Cache::shouldReceive('remember', 'put')
-            ->andReturn(collect([]), true);
+        Cache::shouldReceive('get')
+            ->andReturn(collect([]));
+        Cache::shouldReceive('getStore')
+            ->andReturn(new \stdClass);
+        Cache::shouldReceive('put')
+            ->andReturn(true);
 
         $settingService = new SettingService;
         $settingService->delete(self::SETTING_NAME);
