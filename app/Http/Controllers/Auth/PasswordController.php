@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmPasswordRequest;
+use App\Http\Middleware\RequirePassword;
 use App\Http\Requests\UserPatchPwdRequest;
 use App\Services\Auth\BrowserApiTokenBinding;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -53,6 +55,14 @@ class PasswordController extends Controller
         }
 
         return response()->json(['message' => __('notification.password_successfully_changed')]);
+    }
+
+    /**
+     * Tell whether a password confirmation is required to perform a sensitive action
+     */
+    public function confirmationStatus(Request $request, RequirePassword $requirePassword) : JsonResponse
+    {
+        return response()->json(['required' => $requirePassword->isConfirmationRequired($request)]);
     }
 
     /**

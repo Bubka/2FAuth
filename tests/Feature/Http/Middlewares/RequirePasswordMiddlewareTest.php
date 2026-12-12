@@ -100,6 +100,46 @@ class RequirePasswordMiddlewareTest extends FeatureTestCase
             ->assertNoContent();
     }
 
+    #[Test]
+    public function test_confirmation_status_is_required_when_password_was_never_confirmed()
+    {
+        $this->actingAs(User::factory()->create(), self::GUARD)
+            ->json('GET', '/confirm-password')
+            ->assertOk()
+            ->assertExactJson(['required' => true]);
+    }
+
+    #[Test]
+    public function test_confirmation_status_is_required_when_confirmation_has_expired()
+    {
+        $this->withSession([self::SESSION_KEY => now()->unix() - self::TIMEOUT - 1])
+            ->actingAs(User::factory()->create(), self::GUARD)
+            ->json('GET', '/confirm-password')
+            ->assertOk()
+            ->assertExactJson(['required' => true]);
+    }
+
+    #[Test]
+    public function test_confirmation_status_is_not_required_when_confirmation_is_recent()
+    {
+        $this->withSession([self::SESSION_KEY => now()->unix() - self::TIMEOUT + 10])
+            ->actingAs(User::factory()->create(), self::GUARD)
+            ->json('GET', '/confirm-password')
+            ->assertOk()
+            ->assertExactJson(['required' => false]);
+    }
+
+    #[Test]
+    public function test_confirmation_status_is_not_required_for_sso_account()
+    {
+        Settings::set('enableSso', true);
+
+        $this->actingAs(User::factory()->ssoUser()->create(), self::GUARD)
+            ->json('GET', '/confirm-password')
+            ->assertOk()
+            ->assertExactJson(['required' => false]);
+    }
+
     /**
      * Provide the endpoints that require a recent password confirmation
      */

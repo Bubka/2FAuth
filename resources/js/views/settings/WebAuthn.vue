@@ -389,13 +389,31 @@
     /**
      * Run the action right away or after a password confirmation when the account requires it
      */
-    function triggerAfterConfirmation(actionName) {
-        if (user.requiresPasswordConfirmation && ! isRecoverySession.value) {
+    async function triggerAfterConfirmation(actionName) {
+        if (await isPasswordConfirmationRequired()) {
             action.value = actionName
             showPasswordConfirmation.value = true
         }
         else {
             actions[actionName]()
+        }
+    }
+
+    /**
+     * Ask the backend whether the last password confirmation has expired
+     */
+    async function isPasswordConfirmationRequired() {
+        if (! user.requiresPasswordConfirmation || isRecoverySession.value) {
+            return false
+        }
+
+        try {
+            const { data } = await userService.getPasswordConfirmationStatus({ returnError: true })
+
+            return data.required
+        }
+        catch {
+            return true
         }
     }
 

@@ -36,6 +36,15 @@ export default {
     },
 
     /**
+     * Tell whether a password confirmation is required to perform a sensitive action
+     * 
+     * @returns promise
+     */
+    getPasswordConfirmationStatus(config = {}) {
+        return webClient.get('/confirm-password', { ...config })
+    },
+
+    /**
      * Get the webauthn status: the registered devices, the number of unused recovery codes
      * and the account recovery requested by email, if any
      *

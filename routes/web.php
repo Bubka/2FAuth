@@ -128,6 +128,7 @@ Route::middleware(['behind-auth', 'rejectIfReverseProxy'])->group(function () {
     });
 });
 
+Route::get('/confirm-password', [PasswordController::class, 'confirmationStatus'])->middleware(['auth', 'throttle:60,1']);
 Route::post('/confirm-password', [PasswordController::class, 'confirm'])->middleware(['auth', 'throttle:15,1']);
 
 /**
