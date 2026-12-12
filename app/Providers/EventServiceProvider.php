@@ -11,6 +11,7 @@ use App\Events\TwoFAccountOwnershipTransferred;
 use App\Events\TwoFAccountShared;
 use App\Events\TwoFAccountShareRevoked;
 use App\Events\VisitedByProxyUser;
+use App\Listeners\Authentication\CancelWebauthnRecovery;
 use App\Listeners\Authentication\FailedLoginListener;
 use App\Listeners\Authentication\LoginListener;
 use App\Listeners\Authentication\LogoutListener;
@@ -103,6 +104,7 @@ class EventServiceProvider extends ServiceProvider
         ],
         Login::class => [
             LoginListener::class,
+            CancelWebauthnRecovery::class,
         ],
         Failed::class => [
             FailedLoginListener::class,

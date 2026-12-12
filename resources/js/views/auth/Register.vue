@@ -54,7 +54,7 @@
                     <FormButtons :isBusy="registerForm.isBusy" :isDisabled="registerForm.isDisabled" submitLabel="label.register" submitId="btnRegister" />
                 </form>
                 <div class="nav-links">
-                    <p>{{ $t('message.already_register') }}&nbsp;<RouterLink id="lnkSignIn" :to="{ name: 'login' }" class="is-link">{{ $t('link.sign_in') }}</RouterLink></p>
+                    <p>{{ $t('message.already_registered') }}&nbsp;<RouterLink id="lnkSignIn" :to="{ name: 'login' }" class="is-link">{{ $t('link.sign_in') }}</RouterLink></p>
                 </div>
             </FormWrapper>
         </template>

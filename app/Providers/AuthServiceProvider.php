@@ -64,7 +64,8 @@ class AuthServiceProvider extends ServiceProvider
                         $app['hash'],
                         $config['table'],
                         $key,
-                        ($config['expire'] ?? 60) * 60,
+                        // A recovery link waits for the security delay then stays usable during the window
+                        ((int) config('2fauth.webauthnRecovery.delayHours') + (int) config('2fauth.webauthnRecovery.windowHours')) * 3600,
                         $config['throttle'] ?? 0
                     ),
                     $app['auth']->createUserProvider($config['provider'] ?? null)

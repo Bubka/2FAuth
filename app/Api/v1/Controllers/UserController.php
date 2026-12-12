@@ -5,6 +5,7 @@ namespace App\Api\v1\Controllers;
 use App\Api\v1\Requests\SettingUpdateRequest;
 use App\Api\v1\Resources\UserResource;
 use App\Http\Controllers\Controller;
+use App\Services\WebauthnRecoveryCodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -66,7 +67,7 @@ class UserController extends Controller
      *
      * @return JsonResponse
      */
-    public function setPreference(SettingUpdateRequest $request, string $preferenceName)
+    public function setPreference(SettingUpdateRequest $request, string $preferenceName, WebauthnRecoveryCodeService $recoveryCodes)
     {
         if (! Arr::exists($request->user()->preferences, $preferenceName)) {
             abort(404);
@@ -77,6 +78,15 @@ class UserController extends Controller
         }
 
         $validated = $request->validated();
+
+        // Restricting the account to security devices without any way to recover it would be a trap
+        if ($preferenceName === 'useWebauthnOnly' && filter_var($validated['value'], FILTER_VALIDATE_BOOLEAN)) {
+            abort_if(
+                blank($request->user()->webAuthnCredentials()->WhereEnabled()->get()) || $recoveryCodes->remainingCount($request->user()) === 0,
+                422,
+                __('error.webauthn_only_requires_recovery_codes')
+            );
+        }
 
         $request->user()['preferences->' . $preferenceName] = $validated['value'];
         $request->user()->save();

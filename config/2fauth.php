@@ -97,6 +97,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | WebAuthn account recovery
+    |--------------------------------------------------------------------------
+    |
+    | codeCount: number of recovery codes issued per set
+    | delayHours: time a recovery link requested by email must wait before it can be used (0 disables the delay)
+    | windowHours: time the recovery link stays usable once the delay has elapsed
+    |
+    */
+
+    'webauthnRecovery' => [
+        'codeCount' => 10,
+        'delayHours' => (int) envUnlessEmpty('WEBAUTHN_RECOVERY_DELAY', 24),
+        'windowHours' => (int) envUnlessEmpty('WEBAUTHN_RECOVERY_WINDOW', 24),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Proxy headers
     |--------------------------------------------------------------------------
     |

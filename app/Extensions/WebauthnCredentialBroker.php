@@ -8,7 +8,10 @@ use Closure;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 class WebauthnCredentialBroker extends PasswordBroker
 {
@@ -24,15 +27,26 @@ class WebauthnCredentialBroker extends PasswordBroker
                 return static::INVALID_USER;
             }
 
-            if ($user instanceof User && $user->isPasswordUsageForbidden()) {
+            // The recovery by email, slowed down by a security delay, is only meant to unblock an account restricted
+            // to security devices: any other account can sign in using its password (or reset it)
+            if ($user instanceof User && ($user->isPasswordUsageForbidden() || ! $user->usesWebauthnOnly() || ! $user->isEmailVerificationSatisfied())) {
                 return static::INVALID_USER;
             }
 
-            if ($this->tokens->recentlyCreatedToken($user)) {
+            $throttleKey = 'webauthn-recovery-link:' . sha1(strtolower($user->getEmailForPasswordReset()));
+
+            if (! RateLimiter::attempt($throttleKey, 1, static fn () => true, (int) config('auth.passwords.webauthn.throttle'))) {
                 return static::RESET_THROTTLED;
             }
 
-            $token = $this->tokens->create($user);
+            // A new link must not restart the waiting period of a recovery already pending,
+            // otherwise anyone knowing the address could postpone the recovery of the owner forever.
+            $pendingSince = $this->pendingSince($user);
+            $token        = $this->tokens->create($user);
+
+            if ($pendingSince) {
+                $this->recoveryTable()->where('email', $user->getEmailForPasswordReset())->update(['created_at' => $pendingSince]);
+            }
 
             if ($callback) {
                 $callback($user, $token); // @codeCoverageIgnore
@@ -64,5 +78,48 @@ class WebauthnCredentialBroker extends PasswordBroker
         $this->tokens->delete($user);
 
         return static::PASSWORD_RESET;
+    }
+
+    /**
+     * Get the moment from which the pending recovery link of the user can be used.
+     * Null when no unexpired recovery is pending.
+     */
+    public function availableAt(CanResetPasswordContract $user) : ?Carbon
+    {
+        return $this->pendingSince($user)?->copy()->addHours((int) config('2fauth.webauthnRecovery.delayHours'));
+    }
+
+    /**
+     * Get the moment the pending recovery of the user has been requested.
+     * Null when no unexpired recovery is pending.
+     */
+    public function pendingSince(CanResetPasswordContract $user) : ?Carbon
+    {
+        $createdAt = $this->recoveryTable()->where('email', $user->getEmailForPasswordReset())->value('created_at');
+
+        if (! $createdAt) {
+            return null;
+        }
+
+        $createdAt = Carbon::parse($createdAt);
+        $lifetime  = (int) config('2fauth.webauthnRecovery.delayHours') + (int) config('2fauth.webauthnRecovery.windowHours');
+
+        return $createdAt->copy()->addHours($lifetime)->isFuture() ? $createdAt : null;
+    }
+
+    /**
+     * Cancel the pending recovery of the user, if any.
+     */
+    public function cancel(CanResetPasswordContract $user) : void
+    {
+        $this->tokens->delete($user);
+    }
+
+    /**
+     * @return \Illuminate\Database\Query\Builder
+     */
+    protected function recoveryTable()
+    {
+        return DB::table(config('auth.passwords.webauthn.table'));
     }
 }

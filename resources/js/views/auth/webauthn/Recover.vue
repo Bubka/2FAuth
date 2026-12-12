@@ -24,17 +24,35 @@
      */
     function recover(e) {
         notify.clear()
-        form.post('/webauthn/recover', {returnError: true})
+        
+        // The form helper swallows the 422 responses, but the details of the response are needed here
+        // (the date from which the recovery link can be used), so the request is sent directly.
+        form.startProcessing()
+
+        form.axios.post('/webauthn/recover', form.data(), {returnError: true})
         .then(response => {
+            form.finishProcessing()
             showWebauthnForm.value = false
-            router.push({ name: 'accounts' })
+            router.push({ name: 'settings.webauthn.devices', query: { recovery: 1 } })
         })
         .catch(error => {
-            if ( error.response.status === 401 ) {
+            form.finishProcessing()
+
+            if ( error.response?.status === 401 ) {
                 notify.alert({ text: t('notification.authentication_failed'), duration:-1 })
             }
-            else if (error.response.status === 422) {
-                notify.alert({ text: error.response.data.message, duration:-1 })
+            else if (error.response?.status === 422) {
+                form.errors.set(form.extractErrors(error.response))
+
+                const availableAt = error.response.data.available_at
+
+                if (availableAt) {
+                    notify.alert({ text: t('message.webauthn_recovery_available_from', { date: new Date(availableAt).toLocaleString() }), duration:-1 })
+                }
+                else if (error.response.data.errors?.token || error.response.data.errors?.email) {
+                    // The link is the only thing the user can act on, those fields are not displayed in the form
+                    notify.alert({ text: error.response.data.message, duration:-1 })
+                }
             }
             else  {
                 errorHandler.show(error)
@@ -55,14 +73,6 @@
                     <form @submit.prevent="recover" @keydown="form.onKeydown($event)">
                         <FormCheckbox v-model="form.revokeAll" fieldName="revokeAll" label="field.disable_all_security_devices" help="field.disable_all_security_devices.help" />
                         <FormPasswordField v-model="form.password" fieldName="password" :errorMessage="form.errors.get('password')" autocomplete="current-password" :showRules="false" label="field.current_password" help="field.current_password.help" />
-                        <div class="field">
-                            <p>
-                                {{ $t('message.forgot_your_password') }}&nbsp;
-                                <RouterLink id="lnkResetPwd" :to="{ name: 'password.request' }" class="is-link" :aria-label="$t('label.reset_your_password')">
-                                    {{ $t('link.request_password_reset') }}
-                                </RouterLink>
-                            </p>
-                        </div>
                         <FormButtons
                             :submitId="'btnRecover'"
                             :isBusy="form.isBusy"

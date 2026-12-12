@@ -6,17 +6,21 @@ use App\Extensions\WebauthnCredentialBroker;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\WebauthnRecoveryRequest;
 use App\Models\User;
+use App\Notifications\WebauthnRecoveryCompletedNotification;
+use App\Services\WebauthnRecoveryCodeService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Laragear\WebAuthn\Assertion\Validator\AssertionValidator;
 use Laragear\WebAuthn\Auth\WebAuthnUserProvider;
+use Throwable;
 
 class WebAuthnRecoveryController extends Controller
 {
@@ -30,15 +34,37 @@ class WebAuthnRecoveryController extends Controller
      *
      * @throws ValidationException
      */
-    public function recover(WebauthnRecoveryRequest $request, WebauthnCredentialBroker $broker)
+    public function recover(WebauthnRecoveryRequest $request, WebauthnCredentialBroker $broker, WebauthnRecoveryCodeService $recoveryCodes)
     {
         $credentials = $request->validated();
 
+        // The link is valid but the security delay may not have elapsed yet
+        $user = $broker->getUser($credentials);
+
+        if ($user instanceof User && $broker->tokenExists($user, $credentials['token'])) {
+            $availableAt = $broker->availableAt($user);
+
+            if ($availableAt?->isFuture()) {
+                Log::notice(sprintf('Webauthn recovery attempted too early for user ID #%s', $user->id));
+
+                return response()->json([
+                    'message'      => __('message.webauthn_recovery_not_yet_available'),
+                    'errors'       => ['token' => [__('message.webauthn_recovery_not_yet_available')]],
+                    'available_at' => $availableAt->toIso8601String(),
+                ], 422);
+            }
+        }
+
         $response = $broker->reset(
             $credentials,
-            function ($user) use ($request) {
+            function ($user) use ($request, $recoveryCodes) {
                 // The recovery restores the email+password login: not for accounts barred from using a password
                 if ($user->isPasswordUsageForbidden()) {
+                    throw new AuthenticationException;
+                }
+
+                // A link requested before the restriction was lifted must not work anymore
+                if (! $user->usesWebauthnOnly()) {
                     throw new AuthenticationException;
                 }
 
@@ -68,7 +94,20 @@ class WebAuthnRecoveryController extends Controller
 
                     $user['preferences->useWebauthnOnly'] = false;
                     $user->save();
-                    
+
+                    // The codes issued for the former setup may have leaked, new ones will be issued with the new security device
+                    $recoveryCodes->purge($user);
+
+                    // The email, the delay and the password have proven the identity: no need to ask the password again
+                    // to register the new security device
+                    $request->session()->passwordConfirmed();
+
+                    try {
+                        $user->notify((new WebauthnRecoveryCompletedNotification)->locale($user->preferredLocale() == 'browser' ? App::currentLocale() : $user->preferredLocale()));
+                    } catch (Throwable) {
+                        // Nothing to do here, LogNotificationListener will log error details
+                    }
+
                     Log::notice(sprintf('Legacy login restored for user ID #%s', $user->id));
                 } else {
                     throw new AuthenticationException;

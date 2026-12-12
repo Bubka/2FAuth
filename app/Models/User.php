@@ -219,6 +219,8 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
      *
      * Reset links are never emailed to SSO accounts: the SSO provider is in charge of
      * authenticating them and the email address they hold may be stale.
+     * They are never emailed to accounts restricted to security devices either: the mailbox
+     * must not be enough to set a password for those, they recover through the WebAuthn recovery.
      *
      * @param  string  $token
      * @return void
@@ -227,6 +229,12 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     {
         if ($this->isSsoAccount()) {
             Log::notice(sprintf('Password reset link not sent to user ID #%s: local password is not allowed for SSO accounts', $this->id));
+
+            return;
+        }
+
+        if ($this->usesWebauthnOnly()) {
+            Log::notice(sprintf('Password reset link not sent to user ID #%s: the account is restricted to security devices', $this->id));
 
             return;
         }
@@ -303,6 +311,24 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     public function emailChangeRequest() : HasOne
     {
         return $this->hasOne(EmailChangeRequest::class);
+    }
+
+    /**
+     * Get the WebAuthn recovery codes of the user.
+     *
+     * @return HasMany<WebauthnRecoveryCode, $this>
+     */
+    public function webauthnRecoveryCodes() : HasMany
+    {
+        return $this->hasMany(WebauthnRecoveryCode::class);
+    }
+
+    /**
+     * Say if the account can only sign in using a security device.
+     */
+    public function usesWebauthnOnly() : bool
+    {
+        return filter_var($this->preferences['useWebauthnOnly'] ?? false, FILTER_VALIDATE_BOOLEAN);
     }
 
     /**

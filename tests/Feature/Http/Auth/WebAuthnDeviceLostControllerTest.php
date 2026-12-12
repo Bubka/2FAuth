@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Http\Auth;
 
+use Tests\Data\WebauthnRecoveryTestData;
+use Illuminate\Support\Facades\DB;
 use App\Extensions\WebauthnCredentialBroker;
 use App\Http\Controllers\Auth\WebAuthnDeviceLostController;
 use App\Http\Requests\WebauthnDeviceLostRequest;
@@ -35,6 +37,8 @@ class WebAuthnDeviceLostControllerTest extends FeatureTestCase
         parent::setUp();
 
         $this->user = User::factory()->create();
+        $this->user['preferences->useWebauthnOnly'] = true;
+        $this->user->save();
     }
 
     #[Test]
@@ -146,5 +150,76 @@ class WebAuthnDeviceLostControllerTest extends FeatureTestCase
             'email' => $this->user->email,
         ])
             ->assertStatus(500);
+    }
+
+    #[Test]
+    public function test_send_recovery_email_sends_nothing_to_an_unverified_email_when_verification_is_enforced()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $unverified = User::factory()->unverified()->create();
+        $unverified['preferences->useWebauthnOnly'] = true;
+        $unverified->save();
+
+        $this->json('POST', '/webauthn/lost', ['email' => $unverified->email])->assertStatus(200);
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_send_recovery_email_sends_to_an_unverified_email_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification(false);
+
+        $unverified = User::factory()->unverified()->create();
+        $unverified['preferences->useWebauthnOnly'] = true;
+        $unverified->save();
+
+        $this->json('POST', '/webauthn/lost', ['email' => $unverified->email])->assertStatus(200);
+
+        Notification::assertSentTo($unverified, WebauthnRecoveryNotification::class);
+    }
+
+    #[Test]
+    public function test_a_new_request_does_not_restart_the_waiting_period_of_a_pending_recovery()
+    {
+        Notification::fake();
+        config(['2fauth.webauthnRecovery.delayHours' => WebauthnRecoveryTestData::DELAY_HOURS]);
+
+        $this->json('POST', '/webauthn/lost', ['email' => $this->user->email])->assertStatus(200);
+        $firstRequestAt = now()->toDateTimeString();
+
+        $this->travel(2)->minutes();
+        $this->json('POST', '/webauthn/lost', ['email' => $this->user->email])->assertStatus(200);
+
+        Notification::assertSentToTimes($this->user, WebauthnRecoveryNotification::class, 2);
+        $this->assertSame($firstRequestAt, DB::table(config('auth.passwords.webauthn.table'))->where('email', $this->user->email)->value('created_at'));
+    }
+
+    #[Test]
+    public function test_recovery_links_are_throttled_per_account()
+    {
+        Notification::fake();
+
+        $this->json('POST', '/webauthn/lost', ['email' => $this->user->email])->assertStatus(200);
+        $this->json('POST', '/webauthn/lost', ['email' => $this->user->email])->assertStatus(200);
+
+        Notification::assertSentToTimes($this->user, WebauthnRecoveryNotification::class, 1);
+    }
+
+    #[Test]
+    public function test_send_recovery_email_sends_nothing_to_an_account_not_restricted_to_security_devices()
+    {
+        Notification::fake();
+
+        $this->user['preferences->useWebauthnOnly'] = false;
+        $this->user->save();
+
+        $this->json('POST', '/webauthn/lost', ['email' => $this->user->email])->assertStatus(200);
+
+        Notification::assertNothingSent();
+        $this->assertDatabaseMissing(config('auth.passwords.webauthn.table'), ['email' => $this->user->email]);
     }
 }

@@ -10,6 +10,7 @@ use App\Facades\Settings;
 use App\Helpers\Helpers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\WebauthnRecoveryCodeService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Http\JsonResponse;
@@ -226,6 +227,9 @@ class UserManagerController extends Controller
             $user->save();
             Log::notice(sprintf('No more Webauthn credential for user ID #%s, useWebauthnOnly user preference reset to false', $user->id));
         }
+
+        // Recovery codes only make sense while a security device remains
+        app(WebauthnRecoveryCodeService::class)->purgeIfNoCredentialLeft($user);
 
         Log::info(sprintf('All security devices for User ID #%s have been revoked', $user->id));
 

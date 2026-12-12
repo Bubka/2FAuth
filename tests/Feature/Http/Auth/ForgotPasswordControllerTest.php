@@ -166,4 +166,23 @@ class ForgotPasswordControllerTest extends FeatureTestCase
                 'message',
             ]);
     }
+
+    #[Test]
+    public function test_submit_email_password_request_for_webauthn_only_account_sends_no_mail_and_answers_the_same()
+    {
+        Notification::fake();
+
+        $local      = User::factory()->create();
+        $restricted = User::factory()->create();
+        $restricted['preferences->useWebauthnOnly'] = true;
+        $restricted->save();
+
+        $localResponse      = $this->json('POST', '/user/password/lost', ['email' => $local->email]);
+        $restrictedResponse = $this->json('POST', '/user/password/lost', ['email' => $restricted->email]);
+
+        $restrictedResponse->assertStatus(200);
+        $this->assertSame($localResponse->getContent(), $restrictedResponse->getContent());
+        Notification::assertSentTo($local, ResetPassword::class);
+        Notification::assertNotSentTo($restricted, ResetPassword::class);
+    }
 }

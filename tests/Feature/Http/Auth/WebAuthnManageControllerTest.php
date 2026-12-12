@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Http\Auth;
 
+use Tests\Data\WebauthnRecoveryTestData;
+use App\Services\WebauthnRecoveryCodeService;
 use App\Http\Controllers\Auth\WebAuthnManageController;
 use App\Http\Middleware\RejectIfReverseProxy;
 use App\Models\Traits\WebAuthnManageCredentials;
@@ -151,5 +153,99 @@ class WebAuthnManageControllerTest extends FeatureTestCase
             ->actingAs($this->user, 'web-guard')
             ->json('DELETE', '/webauthn/credentials/sdCKktnsdK')
             ->assertNoContent();
+    }
+
+    #[Test]
+    public function test_delete_of_the_last_device_purges_the_recovery_codes()
+    {
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::CREDENTIAL_ID);
+        (new WebauthnRecoveryCodeService)->generateFor($this->user);
+
+        $this->withPasswordConfirmed()
+            ->actingAs($this->user, 'web-guard')
+            ->json('DELETE', '/webauthn/credentials/' . WebauthnRecoveryTestData::CREDENTIAL_ID)
+            ->assertNoContent();
+
+        $this->assertSame(0, $this->user->webauthnRecoveryCodes()->count());
+    }
+
+    #[Test]
+    public function test_delete_keeps_the_recovery_codes_while_another_device_remains()
+    {
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::CREDENTIAL_ID);
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::OTHER_CREDENTIAL_ID);
+        (new WebauthnRecoveryCodeService)->generateFor($this->user);
+
+        $this->withPasswordConfirmed()
+            ->actingAs($this->user, 'web-guard')
+            ->json('DELETE', '/webauthn/credentials/' . WebauthnRecoveryTestData::CREDENTIAL_ID)
+            ->assertNoContent();
+
+        $this->assertSame(WebauthnRecoveryTestData::CODE_COUNT, $this->user->webauthnRecoveryCodes()->count());
+    }
+
+    #[Test]
+    public function test_status_returns_devices_recovery_codes_and_recovery_request()
+    {
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::CREDENTIAL_ID);
+        $codes = (new WebauthnRecoveryCodeService)->generateFor($this->user);
+        (new WebauthnRecoveryCodeService)->consume($this->user, $codes[0]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('GET', '/webauthn')
+            ->assertOk()
+            ->assertJsonCount(1, 'credentials')
+            ->assertJsonPath('credentials.0.id', WebauthnRecoveryTestData::CREDENTIAL_ID)
+            ->assertJsonPath('recovery_codes.remaining', WebauthnRecoveryTestData::CODE_COUNT - 1)
+            ->assertJsonPath('recovery_request.pending', false)
+            ->assertJsonPath('recovery_request.available_at', null);
+    }
+
+    #[Test]
+    public function test_status_never_exposes_the_recovery_codes()
+    {
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::CREDENTIAL_ID);
+        $codes = (new WebauthnRecoveryCodeService)->generateFor($this->user);
+
+        $content = $this->actingAs($this->user, 'web-guard')
+            ->json('GET', '/webauthn')
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringNotContainsString($codes[0], $content);
+        $this->assertStringNotContainsString(WebauthnRecoveryCodeService::hash($codes[0]), $content);
+    }
+
+    #[Test]
+    public function test_status_returns_the_availability_of_the_pending_recovery()
+    {
+        config(['2fauth.webauthnRecovery.delayHours' => WebauthnRecoveryTestData::DELAY_HOURS]);
+        DB::table(config('auth.passwords.webauthn.table'))->insert([
+            'email'      => $this->user->email,
+            'token'      => 'stored-token',
+            'created_at' => now()->toDateTimeString(),
+        ]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('GET', '/webauthn')
+            ->assertOk()
+            ->assertJsonPath('recovery_request.pending', true)
+            ->assertJsonPath('recovery_request.available_at', now()->addHours(WebauthnRecoveryTestData::DELAY_HOURS)->toIso8601String());
+    }
+
+    #[Test]
+    public function test_status_of_a_user_without_anything_returns_empty_values()
+    {
+        $this->actingAs($this->user, 'web-guard')
+            ->json('GET', '/webauthn')
+            ->assertOk()
+            ->assertJsonPath('credentials', [])
+            ->assertJsonPath('recovery_codes.remaining', 0);
+    }
+
+    #[Test]
+    public function test_status_requires_authentication()
+    {
+        $this->json('GET', '/webauthn')->assertUnauthorized();
     }
 }

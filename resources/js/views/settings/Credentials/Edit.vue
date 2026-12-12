@@ -5,6 +5,7 @@
 
     const { t } = useI18n()
     const router = useRouter()
+    const route = useRoute()
     const notify = useNotify()
     const form = reactive(new Form({
         name: t('label.my_device')
@@ -21,8 +22,15 @@
         form.patch('/webauthn/credentials/' + props.credentialId + '/name')
         .then(() => {
             notify.success({ text: t('notification.device_successfully_registered') })
-            router.push({ name: 'settings.webauthn.devices' })
+            goBack()
         })
+    }
+
+    /**
+     * Go back to the devices page, giving back the flags the page has been opened with
+     */
+    function goBack() {
+        router.push({ name: 'settings.webauthn.devices', query: route.query })
     }
 
 </script>
@@ -38,7 +46,7 @@
                         :isBusy="form.isBusy"
                         submitLabel="label.save"
                         :showCancelButton="true"
-                        @cancel="router.push({ name: 'settings.webauthn.devices' })"
+                        @cancel="goBack"
                     />
                 </form>
             </FormWrapper>

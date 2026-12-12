@@ -144,8 +144,8 @@
                 <div class="nav-links">
                     <p>
                         {{ $t('message.lost_your_device') }}&nbsp;
-                        <RouterLink id="lnkRecoverAccount" :to="{ name: 'webauthn.lost' }" class="is-link">
-                            {{ $t('link.recover_your_account') }}
+                        <RouterLink id="lnkUseRecoveryCode" :to="{ name: 'webauthn.recoveryCode' }" class="is-link">
+                            {{ $t('link.use_a_recovery_code') }}
                         </RouterLink>
                     </p>
                     <p>{{ $t('message.sign_in_using') }}&nbsp;

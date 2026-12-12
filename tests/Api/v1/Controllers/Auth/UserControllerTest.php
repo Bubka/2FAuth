@@ -5,9 +5,11 @@ namespace Tests\Api\v1\Controllers\Auth;
 use App\Api\v1\Controllers\UserController;
 use App\Api\v1\Resources\UserResource;
 use App\Models\User;
+use App\Services\WebauthnRecoveryCodeService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Data\EmailVerificationTestData;
+use Tests\Data\WebauthnRecoveryTestData;
 use Tests\FeatureTestCase;
 
 /**
@@ -297,5 +299,53 @@ class UserControllerTest extends FeatureTestCase
                 'value' => 'system',
             ])
             ->assertStatus(403);
+    }
+
+    #[Test]
+    public function test_set_preference_refuses_webauthn_only_without_recovery_codes()
+    {
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::CREDENTIAL_ID);
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('PUT', '/api/v1/user/preferences/useWebauthnOnly', ['value' => true])
+            ->assertStatus(422);
+
+        $this->assertFalse($this->user->refresh()->usesWebauthnOnly());
+    }
+
+    #[Test]
+    public function test_set_preference_refuses_webauthn_only_without_security_device()
+    {
+        (new WebauthnRecoveryCodeService)->generateFor($this->user);
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('PUT', '/api/v1/user/preferences/useWebauthnOnly', ['value' => true])
+            ->assertStatus(422);
+    }
+
+    #[Test]
+    public function test_set_preference_accepts_webauthn_only_with_device_and_recovery_codes()
+    {
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::CREDENTIAL_ID);
+        (new WebauthnRecoveryCodeService)->generateFor($this->user);
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('PUT', '/api/v1/user/preferences/useWebauthnOnly', ['value' => true])
+            ->assertStatus(201);
+
+        $this->assertTrue($this->user->refresh()->usesWebauthnOnly());
+    }
+
+    #[Test]
+    public function test_set_preference_lets_the_user_disable_webauthn_only_without_recovery_codes()
+    {
+        $this->user['preferences->useWebauthnOnly'] = true;
+        $this->user->save();
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('PUT', '/api/v1/user/preferences/useWebauthnOnly', ['value' => false])
+            ->assertStatus(201);
+
+        $this->assertFalse($this->user->refresh()->usesWebauthnOnly());
     }
 }

@@ -14,7 +14,11 @@ use App\Http\Controllers\Auth\UserController;
 use App\Http\Controllers\Auth\WebAuthnDeviceLostController;
 use App\Http\Controllers\Auth\WebAuthnLoginController;
 use App\Http\Controllers\Auth\WebAuthnManageController;
+use App\Http\Controllers\Auth\WebAuthnRecoveryCancelController;
+use App\Http\Controllers\Auth\WebAuthnRecoveryCodeController;
+use App\Http\Controllers\Auth\WebAuthnRecoveryCodeLoginController;
 use App\Http\Controllers\Auth\WebAuthnRecoveryController;
+use App\Http\Controllers\Auth\WebAuthnRecoveryRequestController;
 use App\Http\Controllers\Auth\WebAuthnRegisterController;
 use App\Http\Controllers\SinglePageController;
 use App\Http\Controllers\SystemController;
@@ -41,7 +45,7 @@ Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnly', 'forceLogo
 });
 
 Route::middleware(['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout'])->group(function () {
-    Route::post('user/password/reset', [ResetPasswordController::class, 'reset'])->name('password.reset');
+    Route::post('user/password/reset', [ResetPasswordController::class, 'reset'])->name('password.reset')->middleware('throttle:10,1');
     Route::post('webauthn/login/options', [WebAuthnLoginController::class, 'options'])->name('webauthn.login.options');
 
     Route::middleware(['throttle:10,1'])->group(function () {
@@ -49,6 +53,14 @@ Route::middleware(['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLo
         Route::post('webauthn/lost', [WebAuthnDeviceLostController::class, 'sendRecoveryEmail'])->name('webauthn.lost');
         Route::post('webauthn/recover', [WebAuthnRecoveryController::class, 'recover'])->name('webauthn.recover');
     });
+});
+
+/**
+ * Route letting the owner of an account cancel a recovery requested by email, from the link received in the mailbox.
+ * It doesn't log the user out: the owner may well be signed in.
+ */
+Route::middleware(['rejectIfDemoMode', 'throttle:10,1'])->group(function () {
+    Route::post('webauthn/recover/cancel', [WebAuthnRecoveryCancelController::class, 'cancel'])->name('webauthn.recover.cancel');
 });
 
 /**
@@ -74,6 +86,7 @@ Route::post('user/email/verification-notification', [EmailVerificationController
 Route::middleware(['forceLogout', 'throttle:10,1'])->group(function () {
     Route::post('user/login', [LoginController::class, 'login'])->name('user.login')->middleware('rejectIfSsoOnlyAndNotForAdmin');
     Route::post('webauthn/login', [WebAuthnLoginController::class, 'login'])->name('webauthn.login')->middleware('rejectIfSsoOnlyAndNotForAdmin');
+    Route::post('webauthn/login/recovery-code', [WebAuthnRecoveryCodeLoginController::class, 'login'])->name('webauthn.login.recoveryCode')->middleware('rejectIfSsoOnlyAndNotForAdmin');
 
     Route::get('/socialite/redirect/{driver}', [SocialiteController::class, 'redirect'])->name('socialite.redirect')->middleware('rejectIfSsoDisabled');
     Route::get('/socialite/callback/{driver}', [SocialiteController::class, 'callback'])->name('socialite.callback')->middleware('rejectIfSsoDisabled');
@@ -105,7 +118,11 @@ Route::middleware(['behind-auth', 'rejectIfReverseProxy'])->group(function () {
             Route::post('webauthn/register/options', [WebAuthnRegisterController::class, 'options'])->name('webauthn.register.options');
             Route::post('webauthn/register', [WebAuthnRegisterController::class, 'register'])->name('webauthn.register');
             Route::delete('webauthn/credentials/{credential}', [WebAuthnManageController::class, 'delete'])->name('webauthn.credentials.delete');
+            Route::post('webauthn/recovery-codes', [WebAuthnRecoveryCodeController::class, 'store'])->name('webauthn.recoveryCodes.store');
+            Route::delete('webauthn/recovery-codes', [WebAuthnRecoveryCodeController::class, 'destroy'])->name('webauthn.recoveryCodes.destroy');
         });
+        Route::delete('webauthn/recovery-request', [WebAuthnRecoveryRequestController::class, 'destroy'])->name('webauthn.recoveryRequest.destroy');
+        Route::get('webauthn', [WebAuthnManageController::class, 'status'])->name('webauthn.status');
         Route::get('webauthn/credentials', [WebAuthnManageController::class, 'index'])->name('webauthn.credentials.index');
         Route::patch('webauthn/credentials/{credential}/name', [WebAuthnManageController::class, 'rename'])->name('webauthn.credentials.rename');
     });

@@ -36,6 +36,43 @@ export default {
     },
 
     /**
+     * Get the webauthn status: the registered devices, the number of unused recovery codes
+     * and the account recovery requested by email, if any
+     *
+     * @returns promise
+     */
+    getWebauthnStatus(config = {}) {
+        return webClient.get('/webauthn', { ...config })
+    },
+
+    /**
+     * Generate a new set of webauthn recovery codes, invalidating the previous one
+     *
+     * @returns promise
+     */
+    generateRecoveryCodes(config = {}) {
+        return webClient.post('/webauthn/recovery-codes', {}, { ...config })
+    },
+
+    /**
+     * Revoke all the webauthn recovery codes
+     *
+     * @returns promise
+     */
+    revokeRecoveryCodes(config = {}) {
+        return webClient.delete('/webauthn/recovery-codes', { ...config })
+    },
+
+    /**
+     * Cancel the account recovery requested by email
+     *
+     * @returns promise
+     */
+    cancelRecoveryRequest(config = {}) {
+        return webClient.delete('/webauthn/recovery-request', { ...config })
+    },
+
+    /**
      * Revoke a webauthn device
      * 
      * @param {string} name 

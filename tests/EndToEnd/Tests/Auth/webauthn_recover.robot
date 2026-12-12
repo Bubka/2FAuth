@@ -26,12 +26,6 @@ Invalid Token Should Be Rejected
 #     ${EMPTY}
 #     ${INVALID PASSWORD}
 
-Reset Passwork Link Should Be Visible
-    Go To Webauthn Recover Page    \    \
-    Element Should Be Visible    ${RESET PASSWORD LINK}
-    Click Link    ${RESET PASSWORD LINK}
-    Password Request Page Should Be Open
-
 Webauthn Recover Form Can Be Quit
     Go To Webauthn Recover Page    \    \
     Click Element    ${CANCEL BUTTON}

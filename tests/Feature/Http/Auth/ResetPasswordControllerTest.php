@@ -288,4 +288,70 @@ class ResetPasswordControllerTest extends FeatureTestCase
 
         $this->assertTrue($this->personalAccessTokenIsAccepted($pat));
     }
+
+    #[Test]
+    public function test_reset_password_of_webauthn_only_account_is_rejected_and_opens_no_session()
+    {
+        $this->user = User::factory()->create();
+        $this->user['preferences->useWebauthnOnly'] = true;
+        $this->user->save();
+        $oldHash = $this->user->password;
+        $token   = Password::broker()->createToken($this->user);
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['email'])
+            ->assertCookieMissing('laravel_token');
+
+        $this->assertGuest();
+        $this->assertSame($oldHash, $this->user->fresh()->password);
+        $this->assertTrue($this->user->fresh()->usesWebauthnOnly());
+    }
+
+    #[Test]
+    public function test_reset_password_of_webauthn_only_account_returns_same_error_as_invalid_token()
+    {
+        $this->user = User::factory()->create();
+        $this->user['preferences->useWebauthnOnly'] = true;
+        $this->user->save();
+        $local   = User::factory()->create();
+        $payload = fn (User $user, string $token) => [
+            'email'                 => $user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => $token,
+        ];
+
+        $restricted = $this->json('POST', '/user/password/reset', $payload($this->user, Password::broker()->createToken($this->user)));
+        $invalid    = $this->json('POST', '/user/password/reset', $payload($local, 'invalid-token'));
+
+        $this->assertSame($invalid->json('errors.email'), $restricted->json('errors.email'));
+    }
+
+    #[Test]
+    public function test_reset_password_route_is_throttled()
+    {
+        $this->user = User::factory()->create();
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->json('POST', '/user/password/reset', [
+                'email'                 => $this->user->email,
+                'password'              => 'newpassword',
+                'password_confirmation' => 'newpassword',
+                'token'                 => 'invalid-token',
+            ])->assertStatus(422);
+        }
+
+        $this->json('POST', '/user/password/reset', [
+            'email'                 => $this->user->email,
+            'password'              => 'newpassword',
+            'password_confirmation' => 'newpassword',
+            'token'                 => 'invalid-token',
+        ])->assertStatus(429);
+    }
 }

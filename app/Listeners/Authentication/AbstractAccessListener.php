@@ -35,6 +35,8 @@ abstract class AbstractAccessListener
     {
         if ($this->request->has('response.authenticatorData')) {
             return 'webauthn';
+        } elseif ($this->request->has('recovery_code')) {
+            return 'recovery_code';
         } elseif ($this->request->has('password')) {
             return 'password';
         } else {

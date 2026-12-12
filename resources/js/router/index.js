@@ -62,6 +62,8 @@ const router = createRouter({
         { path: '/user/password/reset', name: 'password.reset', component: () => import('../views/auth/password/Reset.vue'), meta: { middlewares: [skipIfAuthProxy, setReturnTo], showAbout: true } },
         { path: '/user/sso/convert', name: 'sso.convert', component: () => import('../views/auth/sso/Convert.vue'), meta: { middlewares: [skipIfAuthProxy], showAbout: true } },
         { path: '/webauthn/lost', name: 'webauthn.lost', component: () => import('../views/auth/RequestReset.vue'), meta: { middlewares: [skipIfAuthProxy, setReturnTo], showAbout: true } },
+        { path: '/webauthn/recovery-code', name: 'webauthn.recoveryCode', component: () => import('../views/auth/webauthn/RecoveryCodeLogin.vue'), meta: { middlewares: [skipIfAuthProxy, setReturnTo], showAbout: true } },
+        { path: '/webauthn/recover/cancel', name: 'webauthn.recover.cancel', component: () => import('../views/auth/webauthn/CancelRecovery.vue'), meta: { showAbout: true } },
         { path: '/webauthn/recover', name: 'webauthn.recover', component: () => import('../views/auth/webauthn/Recover.vue'), meta: { middlewares: [skipIfAuthProxy, setReturnTo], showAbout: true } },
 
         { path: '/about', name: 'about', component: () => import('../views/About.vue'), meta: { showAbout: true, watchedByKicker: true } },

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\Auth\BrowserApiTokenBinding;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,7 @@ class ResetPasswordController extends Controller
 
     /**
      * Reset the user's password, unless the account is barred from using a local password
+     * or restricted to security devices (the mailbox alone must not set a password for those)
      *
      * @return JsonResponse|RedirectResponse
      */
@@ -43,6 +45,12 @@ class ResetPasswordController extends Controller
 
         if ($user?->isPasswordUsageForbidden()) {
             Log::notice(sprintf('Password reset rejected for user ID #%s: local password is not allowed for SSO accounts', $user->id));
+
+            return $this->sendResetFailedResponse($request, Password::INVALID_TOKEN);
+        }
+
+        if ($user instanceof User && $user->usesWebauthnOnly()) {
+            Log::notice(sprintf('Password reset rejected for user ID #%s: the account is restricted to security devices', $user->id));
 
             return $this->sendResetFailedResponse($request, Password::INVALID_TOKEN);
         }

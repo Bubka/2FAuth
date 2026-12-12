@@ -44,6 +44,9 @@
                 <div v-if="isWebauthnReset" class="block">
                     {{ $t('message.ensure_you_open_mail_in_trusted_device') }}
                 </div>
+                <div v-if="isWebauthnReset" class="block">
+                    {{ $t('message.webauthn_recovery_by_email_conditions') }}
+                </div>
                 <form @submit.prevent="requestPasswordReset" @keydown="form.onKeydown($event)">
                     <FormField v-model="form.email" fieldName="email" :errorMessage="form.errors.get('email')" label="field.email" autofocus />
                     <FormButtons

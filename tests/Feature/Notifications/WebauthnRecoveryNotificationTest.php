@@ -70,10 +70,7 @@ class WebauthnRecoveryNotificationTest extends FeatureTestCase
         );
 
         $this->assertStringContainsString(
-            Lang::get(
-                'This recovery link will expire in :count minutes.',
-                ['count' => config('auth.passwords.webauthn.expire')]
-            ),
+            'http://localhost/webauthn/recover/cancel?token=test_token&amp;email=' . urlencode($this->user->email),
             $mail
         );
 
@@ -81,5 +78,17 @@ class WebauthnRecoveryNotificationTest extends FeatureTestCase
             Lang::get('If you did not request an account recovery, no further action is required.'),
             $mail
         );
+    }
+
+    #[Test]
+    public function test_rendered_email_announces_the_security_delay_only_when_one_is_set()
+    {
+        $announcement = 'the link below will only work from';
+
+        config(['2fauth.webauthnRecovery.delayHours' => 24]);
+        $this->assertStringContainsString($announcement, $this->webauthnRecoveryNotification->toMail($this->user)->render());
+
+        config(['2fauth.webauthnRecovery.delayHours' => 0]);
+        $this->assertStringNotContainsString($announcement, $this->webauthnRecoveryNotification->toMail($this->user)->render());
     }
 }

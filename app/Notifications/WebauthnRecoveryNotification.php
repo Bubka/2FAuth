@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Extensions\WebauthnCredentialBroker;
 use App\Helpers\Helpers;
 use Closure;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -71,38 +72,35 @@ class WebauthnRecoveryNotification extends Notification
         ));
         // }
 
-        return (new MailMessage)
+        $availableAt = app(WebauthnCredentialBroker::class)->availableAt($notifiable)
+            ?? now()->addHours((int) config('2fauth.webauthnRecovery.delayHours'));
+        $expiresAt   = $availableAt->copy()->addHours((int) config('2fauth.webauthnRecovery.windowHours'));
+        $timezone    = $notifiable->preferences['timezone'] ?? config('app.timezone');
+        $cancelUrl   = Helpers::appUrl(route(
+            'webauthn.recover.cancel',
+            [
+                'token' => $this->token,
+                'email' => $notifiable->getEmailForPasswordReset(),
+            ],
+            false
+        ));
+
+        $mail = (new MailMessage)
             ->subject(Lang::get('Account Recovery Notification'))
-            ->line(Lang::get('You are receiving this email because we received an account recovery request for your account.'))
+            ->line(Lang::get('You are receiving this email because we received an account recovery request for your account.'));
+
+        if ((int) config('2fauth.webauthnRecovery.delayHours') > 0) {
+            $mail->line(Lang::get('message.notifications.webauthn_recovery.delay', [
+                'date' => $availableAt->copy()->timezone($timezone)->isoFormat('LLLL (z)'),
+            ]));
+        }
+
+        return $mail
             ->action(Lang::get('Recover Account'), $url)
-            ->line(Lang::get(
-                'This recovery link will expire in :count minutes.',
-                ['count' => config('auth.passwords.webauthn.expire')]
-            ))
-            ->line(Lang::get('If you did not request an account recovery, no further action is required.'));
+            ->line(Lang::get('message.notifications.webauthn_recovery.expires', [
+                'date' => $expiresAt->copy()->timezone($timezone)->isoFormat('LLLL (z)'),
+            ]))
+            ->line(Lang::get('If you did not request an account recovery, no further action is required.'))
+            ->line(Lang::get('message.notifications.webauthn_recovery.cancel', ['url' => $cancelUrl]));
     }
-
-    // /**
-    //  * Set a callback that should be used when creating the reset password button URL.
-    //  *
-    //  * @param  \Closure|null  $callback
-    //  *
-    //  * @return void
-    //  */
-    // public static function createUrlUsing(?Closure $callback) : void
-    // {
-    //     static::$createUrlCallback = $callback;
-    // }
-
-    // /**
-    //  * Set a callback that should be used when building the notification mail message.
-    //  *
-    //  * @param  \Closure|null  $callback
-    //  *
-    //  * @return void
-    //  */
-    // public static function toMailUsing(?Closure $callback) : void
-    // {
-    //     static::$toMailCallback = $callback;
-    // }
 }

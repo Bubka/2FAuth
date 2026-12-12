@@ -2,6 +2,8 @@
 
 namespace Tests\Api\v1\Controllers;
 
+use Tests\Data\WebauthnRecoveryTestData;
+use App\Services\WebauthnRecoveryCodeService;
 use App\Api\v1\Controllers\UserManagerController;
 use App\Api\v1\Resources\UserAuthenticationResource;
 use App\Api\v1\Resources\UserManagerResource;
@@ -1127,5 +1129,18 @@ class UserManagerControllerTest extends FeatureTestCase
     {
         $this->logUserIn();
         $this->logUserOut();
+    }
+
+    #[Test]
+    public function test_revokeWebauthnCredentials_purges_the_recovery_codes()
+    {
+        $this->registerSecurityDevice($this->user, WebauthnRecoveryTestData::CREDENTIAL_ID);
+        (new WebauthnRecoveryCodeService)->generateFor($this->user);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('DELETE', '/api/v1/users/' . $this->user->id . '/credentials')
+            ->assertNoContent();
+
+        $this->assertSame(0, $this->user->webauthnRecoveryCodes()->count());
     }
 }

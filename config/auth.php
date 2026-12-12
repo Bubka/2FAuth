@@ -143,7 +143,7 @@ return [
         'webauthn' => [
             'provider' => 'users', // The user provider using WebAuthn.
             'table' => 'webauthn_recoveries', // The table to store the recoveries.
-            'expire' => 60,
+            // The lifetime of the recovery links comes from the 2fauth.webauthnRecovery settings
             'throttle' => 60,
         ],
     ],

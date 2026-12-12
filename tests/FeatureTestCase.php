@@ -8,6 +8,7 @@ use App\Models\TwoFAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\ClientRepository;
 
 abstract class FeatureTestCase extends BaseTestCase
@@ -88,5 +89,26 @@ abstract class FeatureTestCase extends BaseTestCase
         Groups::assign($twofaccount->id, $owner, $group);
 
         return $twofaccount->refresh();
+    }
+
+    /**
+     * Register a security device for the user.
+     */
+    protected function registerSecurityDevice(User $user, string $id) : void
+    {
+        DB::table('webauthn_credentials')->insert([
+            'id'                   => $id,
+            'authenticatable_type' => User::class,
+            'authenticatable_id'   => $user->id,
+            'user_id'              => 'e8af6f703f8042aa91c30cf72289aa07',
+            'counter'              => 0,
+            'rp_id'                => 'http://localhost',
+            'origin'               => 'http://localhost',
+            'aaguid'               => '00000000-0000-0000-0000-000000000000',
+            'attestation_format'   => 'none',
+            'public_key'           => 'not-a-real-public-key',
+            'updated_at'           => now(),
+            'created_at'           => now(),
+        ]);
     }
 }

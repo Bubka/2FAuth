@@ -15,7 +15,7 @@ ${WEBAUTHN SIGN IN BUTTON}    btnContinue
 ${CONTINUE WITH WEBAUTHN BUTTON}    btnContinue
 ${SIGN IN WITH WEBAUTHN LINK}    lnkSignWithWebauthn
 ${SIGN IN WITH LOGIN PASSWORD LINK}    lnkSignWithLegacy
-${RECOVER YOUR ACCOUNT LINK}    lnkRecoverAccount
+${RECOVER YOUR ACCOUNT LINK}    lnkUseRecoveryCode
 ${RESET PASSWORD LINK}    lnkResetPwd
 ${REGISTER LINK}    lnkRegister
 ${PUNCHLINE TEXT}    punchline
