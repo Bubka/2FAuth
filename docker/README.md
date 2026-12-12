@@ -122,7 +122,9 @@ There are the following build arguments you can use to customize the image using
 | `MAIL_PORT` | 587 | The corresponding SMTP port (587 with STARTTLS) or (465 with SSL recommended) |
 | `MAIL_USERNAME` | `2fauth@yourdomain.com` | The SMTP username |
 | `MAIL_PASSWORD` | `password1234` | The SMTP password |
-| `MAIL_ENCRYPTION` | `TLS` | The encrytion type (TLS -> STARTTLS) or SSL |
+| `MAIL_SCHEME` | `smtp` | The SMTP scheme: `smtp` (STARTTLS when offered by the server) or `smtps` (implicit TLS). Takes precedence over `MAIL_ENCRYPTION` |
+| `MAIL_REQUIRE_TLS` | `true` | Makes TLS mandatory: the connection is refused, before any credential or message is sent, if the server does not offer STARTTLS. Recommended with `MAIL_SCHEME=smtp`. Takes precedence over `MAIL_ENCRYPTION` |
+| `MAIL_ENCRYPTION` | `TLS` | Legacy, ignored when `MAIL_SCHEME` is set (`MAIL_REQUIRE_TLS` still applies). `TLS` (STARTTLS, mandatory: the connection is refused if the server does not offer it), `SSL` (implicit TLS) or `null` (no enforcement, not recommended) |
 | `MAIL_FROM_NAME` | `2FAuth` | The sender name |
 | `MAIL_FROM_ADDRESS` | `2fauth@yourdomain.com` | The sender adress |
 

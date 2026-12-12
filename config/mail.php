@@ -1,5 +1,11 @@
 <?php
 
+// MAIL_SCHEME, when set, takes precedence: the legacy MAIL_ENCRYPTION setting is then ignored.
+$mailScheme = env('MAIL_SCHEME') ?: null;
+$legacyEncryption = $mailScheme === null ? strtolower((string) env('MAIL_ENCRYPTION', 'tls')) : null;
+// MAIL_REQUIRE_TLS, when set, takes precedence over the legacy MAIL_ENCRYPTION evaluation
+$requireTls = filled(env('MAIL_REQUIRE_TLS')) ? filter_var(env('MAIL_REQUIRE_TLS'), FILTER_VALIDATE_BOOLEAN) : null;
+
 return [
 
     /*
@@ -39,11 +45,12 @@ return [
         
         'smtp' => [
             'transport' => 'smtp',
-            // 'scheme' => env('MAIL_SCHEME'), TODO: Fixme issue with symfony/mailer
+            'scheme' => $mailScheme ?? (in_array($legacyEncryption, ['ssl', 'smtps'], true) ? 'smtps' : null),
             'url' => env('MAIL_URL'),
-            'host' => env('MAIL_HOST', 'smtp.mailgun.org'),
-            'port' => env('MAIL_PORT', 587),
-            'encryption' => env('MAIL_ENCRYPTION', 'tls'),
+            'host' => env('MAIL_HOST', '127.0.0.1'),
+            'port' => env('MAIL_PORT', 2525),
+            // When enabled, no AUTH nor DATA is sent over a plaintext connection (legacy MAIL_ENCRYPTION=TLS enables it)
+            'require_tls' => $requireTls ?? in_array($legacyEncryption, ['tls', 'starttls'], true),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
             'timeout' => null,
