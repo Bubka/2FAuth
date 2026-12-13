@@ -68,10 +68,13 @@ class SocialiteController extends Controller
                     ->lockForUpdate()
                     ->first();
 
+                // The OIDC subject is case-sensitive: the DB collation may fold the case, so the
+                // exact match is enforced in PHP on the (few) candidates returned by the query.
                 $user = User::query()
                     ->where(DB::raw('LOWER(oauth_id)'), strtolower($oauthId))
                     ->where(DB::raw('LOWER(oauth_provider)'), strtolower($driver))
-                    ->first();
+                    ->get()
+                    ->first(fn (User $candidate) => $candidate->oauth_id === $oauthId);
 
                 if (! $user) {
                     // Check whether the email is already used.

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $name
  * @property string $email
  * @property string $oauth_provider
+ * @property string|null $oauth_id
  * @property Collection<array-key, mixed> $preferences
  * @property string $is_admin
  * @property string $last_seen_at
@@ -91,6 +92,7 @@ class UserManagerResource extends UserResource
             parent::toArray($request),
             [
                 'twofaccounts_count' => is_null($this->twofaccounts_count) ? 0 : $this->twofaccounts_count,
+                'oauth_id'           => $this->oauth_id,
                 'last_seen_at'       => Carbon::parse($this->last_seen_at)->tz($tz)->locale(App::getLocale())->diffForHumans(),
                 'created_at'         => Carbon::parse($this->created_at)->tz($tz)->locale(App::getLocale())->diffForHumans(),
             ]

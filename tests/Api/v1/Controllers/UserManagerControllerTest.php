@@ -344,6 +344,91 @@ class UserManagerControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_updateSsoId_sets_the_oauth_id_of_a_non_admin_sso_account()
+    {
+        $user = User::factory()->ssoUser()->create(['oauth_id' => 'alice']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/sso-id', ['oauth_id' => 'Alice'])
+            ->assertOk()
+            ->assertJsonPath('info.oauth_id', 'Alice');
+
+        $this->assertSame('Alice', $user->fresh()->oauth_id);
+    }
+
+    #[Test]
+    public function test_updateSsoId_is_rejected_when_the_oauth_id_is_used_by_another_account_of_the_provider()
+    {
+        User::factory()->ssoUser()->create(['oauth_id' => 'Alice']);
+        $user = User::factory()->ssoUser()->create(['oauth_id' => 'bob']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/sso-id', ['oauth_id' => 'Alice'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('oauth_id');
+
+        $this->assertSame('bob', $user->fresh()->oauth_id);
+    }
+
+    #[Test]
+    public function test_updateSsoId_accepts_an_oauth_id_that_only_differs_by_case_from_another_account()
+    {
+        User::factory()->ssoUser()->create(['oauth_id' => 'alice']);
+        $user = User::factory()->ssoUser()->create(['oauth_id' => 'bob']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/sso-id', ['oauth_id' => 'Alice'])
+            ->assertOk();
+
+        $this->assertSame('Alice', $user->fresh()->oauth_id);
+    }
+
+    #[Test]
+    public function test_updateSsoId_is_rejected_for_local_and_administrator_accounts()
+    {
+        $local = User::factory()->create();
+        $admin = User::factory()->ssoUser()->administrator()->create(['oauth_id' => 'root']);
+
+        foreach ([$local, $admin] as $target) {
+            $this->actingAs($this->admin, 'api-guard')
+                ->json('PATCH', '/api/v1/users/' . $target->id . '/sso-id', ['oauth_id' => 'Alice'])
+                ->assertStatus(400)
+                ->assertJsonStructure(['message', 'reason']);
+        }
+
+        $this->assertSame('root', $admin->fresh()->oauth_id);
+        $this->assertNull($local->fresh()->oauth_id);
+    }
+
+    #[Test]
+    public function test_updateSsoId_requires_a_valid_oauth_id()
+    {
+        $user = User::factory()->ssoUser()->create(['oauth_id' => 'alice']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/sso-id', ['oauth_id' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('oauth_id');
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $user->id . '/sso-id', ['oauth_id' => str_repeat('a', 201)])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('oauth_id');
+    }
+
+    #[Test]
+    public function test_updateSsoId_returns_forbidden_to_non_admin_user()
+    {
+        $sso = User::factory()->ssoUser()->create(['oauth_id' => 'alice']);
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $sso->id . '/sso-id', ['oauth_id' => 'Alice'])
+            ->assertForbidden();
+
+        $this->assertSame('alice', $sso->fresh()->oauth_id);
+    }
+
+    #[Test]
     public function test_resetPassword_returns_UserManagerResource()
     {
         Notification::fake();

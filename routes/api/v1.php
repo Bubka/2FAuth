@@ -88,6 +88,7 @@ Route::group(['middleware' => ['auth:api-guard', 'admin']], function () {
     Route::get('users/{user}/authentications', [UserManagerController::class, 'authentications'])->name('users.authentications');
     Route::patch('users/{user}/password/reset', [UserManagerController::class, 'resetPassword'])->name('users.password.reset');
     Route::post('users/{user}/sso-conversion', [UserManagerController::class, 'createSsoConversionLink'])->name('users.sso.conversion');
+    Route::patch('users/{user}/sso-id', [UserManagerController::class, 'updateSsoId'])->name('users.sso.id');
     Route::patch('users/{user}/promote', [UserManagerController::class, 'promote'])->name('users.promote');
     Route::delete('users/{user}/pats', [UserManagerController::class, 'revokePATs'])->name('users.revoke.pats');
     Route::delete('users/{user}/credentials', [UserManagerController::class, 'revokeWebauthnCredentials'])->name('users.revoke.credentials');

@@ -3,6 +3,7 @@
 namespace App\Api\v1\Controllers;
 
 use App\Api\v1\Requests\UserManagerPromoteRequest;
+use App\Api\v1\Requests\UserManagerSsoIdRequest;
 use App\Api\v1\Requests\UserManagerStoreRequest;
 use App\Api\v1\Resources\UserAuthenticationResource;
 use App\Api\v1\Resources\UserManagerResource;
@@ -147,6 +148,34 @@ class UserManagerController extends Controller
             ]), false)),
             'expires_in' => (int) config('auth.passwords.sso-conversion.expire'),
         ]);
+    }
+
+    /**
+     * Set the external account ID of a non-administrator SSO account
+     *
+     * SSO administrators are recovered from the console only.
+     *
+     * @return UserManagerResource|JsonResponse
+     */
+    public function updateSsoId(UserManagerSsoIdRequest $request, User $user)
+    {
+        $this->authorize('update', $user);
+
+        if (! $user->isSsoAccount() || $user->isAdministrator()) {
+            Log::notice(sprintf('SSO ID update for User ID #%s rejected: not a non-admin SSO account', $user->id));
+
+            return response()->json([
+                'message' => 'bad request',
+                'reason'  => __('error.cannot_edit_this_account'),
+            ], 400);
+        }
+
+        $user->oauth_id = $request->validated('oauth_id');
+        $user->save();
+
+        Log::notice(sprintf('External account ID of User ID #%s changed by User ID #%s', $user->id, $request->user()->id));
+
+        return new UserManagerResource($user);
     }
 
     /**

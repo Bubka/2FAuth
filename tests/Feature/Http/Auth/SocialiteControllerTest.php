@@ -143,12 +143,10 @@ class SocialiteControllerTest extends FeatureTestCase
     }
 
     #[Test]
-    public function test_callback_authenticates_the_user_when_oauthid_has_different_case_than_registered_one()
+    public function test_callback_does_not_authenticate_the_user_when_oauthid_has_different_case_than_registered_one()
     {
-        $uppercasedOauthid = strtoupper(($this->socialiteUser->id));
-
         $socialiteUpdatedUser           = new \Laravel\Socialite\Two\User;
-        $socialiteUpdatedUser->id       = $uppercasedOauthid;
+        $socialiteUpdatedUser->id       = strtoupper(self::USER_OAUTH_ID);
         $socialiteUpdatedUser->email    = $this->socialiteUser->email;
         $socialiteUpdatedUser->nickname = $this->socialiteUser->nickname;
 
@@ -156,6 +154,42 @@ class SocialiteControllerTest extends FeatureTestCase
             ->andReturn($socialiteUpdatedUser);
 
         $response = $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $response->assertRedirect('/error?err=sso_email_already_used');
+        $this->assertGuest('web-guard');
+    }
+
+    #[Test]
+    public function test_callback_registers_a_distinct_user_when_oauthid_only_differs_by_case()
+    {
+        $socialiteCaseVariantUser           = new \Laravel\Socialite\Two\User;
+        $socialiteCaseVariantUser->id       = strtoupper(self::USER_OAUTH_ID);
+        $socialiteCaseVariantUser->email    = 'variant@provider.com';
+        $socialiteCaseVariantUser->nickname = 'Variant';
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($socialiteCaseVariantUser);
+
+        $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $variantUser = User::where('email', 'variant@provider.com')->first();
+
+        $this->assertNotNull($variantUser);
+        $this->assertNotSame($this->user->id, $variantUser->id);
+        $this->assertSame(strtoupper(self::USER_OAUTH_ID), $variantUser->oauth_id);
+        $this->assertAuthenticatedAs($variantUser, 'web-guard');
+        $this->assertSame(self::USER_OAUTH_ID, $this->user->fresh()->oauth_id);
+    }
+
+    #[Test]
+    public function test_callback_matches_provider_name_case_insensitively()
+    {
+        $this->user->forceFill(['oauth_provider' => 'GitHub'])->save();
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($this->socialiteUser);
+
+        $this->get('/socialite/callback/github', ['driver' => 'github']);
 
         $this->assertAuthenticatedAs($this->user, 'web-guard');
     }

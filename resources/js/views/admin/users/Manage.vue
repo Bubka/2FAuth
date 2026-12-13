@@ -288,6 +288,23 @@
                     <div class="block is-size-6 is-size-7-mobile has-text-grey">
                         {{ $t('message.registered_on_date', { date: managedUser.info.created_at }) }} - {{ $t('message.last_seen_on_date', { date: managedUser.info.last_seen_at }) }}
                     </div>
+                    <!-- external account ID -->
+                     <div v-if="managedUser.info.oauth_provider" class="block">
+                        <div class="has-text-grey is-flex is-justify-content-space-between is-align-items-center">
+                            <div>
+                                <span class="has-text-weight-bold">{{ $t('field.oauth_id') }}</span>
+                                <span class="is-block is-family-monospace has-text-grey-dark">{{ managedUser.info.oauth_id }}</span>
+                            </div>
+                            <div v-if="!managedUser.info.is_admin" class="ml-3 is-pulled-right">
+                                <router-link id="lnkEditSsoId" class="button tag" :class="mode == 'dark' ? 'is-dark has-background-link' : 'is-white'" :to="{ name: 'admin.editUser', params: { userId: managedUser.info.id } }">
+                                    {{ $t('label.edit') }}
+                                </router-link>
+                            </div>
+                        </div>
+                        <div class="help">
+                            <span class="help">{{ $t('message.oauth_id_edit_help') }}</span>
+                        </div>
+                    </div>
                     <!-- isAdmin option -->
                     <div class="block">
                         <FormCheckbox v-model="managedUser.info.is_admin" @update:model-value="val => saveAdminRole(val === true)" :isDanger="true" fieldName="is_admin" label="field.is_admin" help="field.is_admin.help" />
