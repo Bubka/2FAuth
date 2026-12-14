@@ -13,6 +13,7 @@ use App\Models\TwoFAccountShare;
 use App\Models\TwoFAccountUserOrder;
 use App\Models\User;
 use App\Services\TwoFAccountService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
@@ -411,6 +412,31 @@ class TwoFAccountServiceTest extends FeatureTestCase
             return $event->twofaccount->id === $twofaccount->id
                 && $event->previousOwner->id === $owner->id;
         });
+    }
+
+    #[Test]
+    public function test_transfer_ownership_with_stale_model_is_rejected()
+    {
+        $owner = User::factory()->create();
+        $firstNewOwner = User::factory()->create();
+        $secondNewOwner = User::factory()->create();
+        $twofaccount = TwoFAccount::factory()->for($owner)->create();
+        $staleTwofaccount = TwoFAccount::find($twofaccount->id);
+
+        TwoFAccounts::transferOwnership($twofaccount, $firstNewOwner);
+        Event::fake([TwoFAccountOwnershipTransferred::class]);
+
+        $this->expectException(AuthorizationException::class);
+
+        try {
+            TwoFAccounts::transferOwnership($staleTwofaccount, $secondNewOwner);
+        } finally {
+            $this->assertDatabaseHas('twofaccounts', [
+                'id'      => $twofaccount->id,
+                'user_id' => $firstNewOwner->id,
+            ]);
+            Event::assertNotDispatched(TwoFAccountOwnershipTransferred::class);
+        }
     }
 
     #[Test]

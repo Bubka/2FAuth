@@ -12,6 +12,7 @@ use App\Services\TwoFAccountShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -77,7 +78,11 @@ class TwoFAccountShareController extends Controller
             ], 422);
         }
 
-        $results = $this->twoFAccountShareService->shareWithUsers($twofaccount, $request->user(), $targetUsers);
+        $results = DB::transaction(function () use ($twofaccount, $request, $targetUsers) {
+            $twofaccount->lockOwnership();
+
+            return $this->twoFAccountShareService->shareWithUsers($twofaccount, $request->user(), $targetUsers);
+        });
         $created = $results->where('created', true)->count();
 
         Log::info(sprintf('TwoFAccount #%s owned by User ID #%s has been shared by User ID #%s with %s users : %s', $twofaccount->id, $twofaccount->user_id, $request->user()->id, $created, implode(', ', $results->where('created', true)->map(fn (array $result) => $result['user']->id)->values()->all())));
@@ -136,7 +141,10 @@ class TwoFAccountShareController extends Controller
             return $this->shareAllConflictResponse();
         }
 
-        $this->twoFAccountShareService->revokeUserShare($twofaccount, $user);
+        DB::transaction(function () use ($twofaccount, $user) {
+            $twofaccount->lockOwnership();
+            $this->twoFAccountShareService->revokeUserShare($twofaccount, $user);
+        });
 
         Log::info(sprintf('Share with User ID #%s of TwoFAccount #%s owned by User ID #%s has been revoked by User ID #%s', $user->id, $twofaccount->id, $twofaccount->user_id, $request->user()->id));
 
@@ -150,11 +158,14 @@ class TwoFAccountShareController extends Controller
     {
         $this->authorize('manageShares', $twofaccount);
 
-        $this->twoFAccountShareService->revokeAllUserShares($twofaccount);
+        DB::transaction(function () use ($twofaccount) {
+            $twofaccount->lockOwnership();
+            $this->twoFAccountShareService->revokeAllUserShares($twofaccount);
 
-        if (Settings::get('enableAllUsersSharingScope')) {
-            $this->twoFAccountShareService->unshareWithAll($twofaccount);
-        }
+            if (Settings::get('enableAllUsersSharingScope')) {
+                $this->twoFAccountShareService->unshareWithAll($twofaccount);
+            }
+        });
 
         Log::info(sprintf('All shares of TwoFAccount #%s owned by User ID #%s have been revoked by User ID #%s', $twofaccount->id, $twofaccount->user_id, $request->user()->id));
 
@@ -168,9 +179,12 @@ class TwoFAccountShareController extends Controller
     {
         $this->authorize('manageShares', $twofaccount);
 
-        $this->twoFAccountShareService->revokeAllUserShares($twofaccount, false);
+        $result = DB::transaction(function () use ($twofaccount, $request) {
+            $twofaccount->lockOwnership();
+            $this->twoFAccountShareService->revokeAllUserShares($twofaccount, false);
 
-        $result = $this->twoFAccountShareService->shareWithAll($twofaccount, $request->user());
+            return $this->twoFAccountShareService->shareWithAll($twofaccount, $request->user());
+        });
 
         Log::info(sprintf('TwoFAccount #%s owned by User ID #%s has been shared with all users by User ID #%s', $twofaccount->id, $twofaccount->user_id, $request->user()->id));
 

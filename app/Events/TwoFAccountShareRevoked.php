@@ -6,12 +6,13 @@ use App\Events\Traits\HasSharingScopes;
 use App\Models\TwoFAccount;
 use App\Models\User;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
-class TwoFAccountShareRevoked
+class TwoFAccountShareRevoked implements ShouldDispatchAfterCommit
 {
     use Dispatchable, HasSharingScopes, InteractsWithSockets, SerializesModels;
 

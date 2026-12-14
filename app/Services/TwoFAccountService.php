@@ -12,6 +12,7 @@ use App\Models\TwoFAccountShare;
 use App\Models\TwoFAccountUserFavorite;
 use App\Models\TwoFAccountUserOrder;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -279,6 +280,8 @@ class TwoFAccountService
      *
      * Keeps existing share audit trail untouched and only removes obsolete
      * explicit share to the new owner if it exists.
+     *
+     * @throws AuthorizationException When the stored owner differs from the owner held by the given model
      */
     public static function transferOwnership(TwoFAccount $twofaccount, User $newOwner) : TwoFAccount
     {
@@ -287,10 +290,19 @@ class TwoFAccountService
         }
 
         $previousOwner = $twofaccount->user;
+        $expectedOwnerId = $twofaccount->user_id;
 
-        DB::transaction(function () use ($twofaccount, $newOwner) {
-            $twofaccount->user_id = $newOwner->id;
-            $twofaccount->save();
+        DB::transaction(function () use ($twofaccount, $newOwner, $expectedOwnerId) {
+            // The in-memory model may be stale if a concurrent transfer already committed,
+            // so the write must be conditional on the owner that was actually authorized.
+            $updatedRows = TwoFAccount::query()
+                ->whereKey($twofaccount->id)
+                ->where('user_id', $expectedOwnerId)
+                ->update(['user_id' => $newOwner->id]);
+
+            if ($updatedRows === 0) {
+                throw new AuthorizationException;
+            }
 
             TwoFAccountShare::query()
                 ->where('twofaccount_id', $twofaccount->id)

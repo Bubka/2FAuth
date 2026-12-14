@@ -14,6 +14,7 @@ use App\Models\Dto\HotpDto;
 use App\Models\Dto\TotpDto;
 use App\Models\Traits\CanEncryptField;
 use Database\Factories\TwoFAccountFactory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -267,6 +268,27 @@ class TwoFAccount extends Model
     public function isOwnedBy(User $user) : bool
     {
         return (int) $this->user_id === (int) $user->id;
+    }
+
+    /**
+     * Lock the stored row and ensure it still belongs to the owner held by this (possibly stale) model.
+     *
+     * Must be called inside a transaction, before any write that was authorized against this model,
+     * so that a concurrent ownership transfer cannot slip between the authorization and the write.
+     *
+     * @throws AuthorizationException
+     */
+    public function lockOwnership() : void
+    {
+        $stillOwned = static::query()
+            ->whereKey($this->getKey())
+            ->where('user_id', $this->user_id)
+            ->lockForUpdate()
+            ->exists();
+
+        if (! $stillOwned) {
+            throw new AuthorizationException;
+        }
     }
 
     /**

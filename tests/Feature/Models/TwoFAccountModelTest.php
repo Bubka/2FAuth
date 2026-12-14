@@ -8,6 +8,7 @@ use App\Models\TwoFAccount;
 use App\Models\TwoFAccountShare;
 use App\Models\User;
 use App\Services\LogoLib\TfaLogoLib;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
@@ -858,5 +859,26 @@ class TwoFAccountModelTest extends FeatureTestCase
 
         $this->assertCount(1, $orphans);
         $this->assertEquals($orphan->id, $orphans[0]->id);
+    }
+
+    #[Test]
+    public function test_lock_ownership_passes_when_owner_is_unchanged()
+    {
+        $this->customTotpTwofaccount->lockOwnership();
+
+        $this->assertTrue($this->customTotpTwofaccount->isOwnedBy($this->user));
+    }
+
+    #[Test]
+    public function test_lock_ownership_rejects_stale_model_after_ownership_transfer()
+    {
+        $newOwner = User::factory()->create();
+        $staleTwofaccount = TwoFAccount::find($this->customTotpTwofaccount->id);
+
+        TwoFAccount::whereKey($staleTwofaccount->id)->update(['user_id' => $newOwner->id]);
+
+        $this->expectException(AuthorizationException::class);
+
+        $staleTwofaccount->lockOwnership();
     }
 }

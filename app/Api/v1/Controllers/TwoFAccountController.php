@@ -35,6 +35,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
@@ -148,7 +149,11 @@ class TwoFAccountController extends Controller
         $validated = $request->validated();
 
         $twofaccount->fillWithOtpParameters($validated, $twofaccount->icon && is_null(Arr::get($validated, 'icon', null)));
-        $request->user()->twofaccounts()->save($twofaccount);
+
+        DB::transaction(function () use ($request, $twofaccount) {
+            $twofaccount->lockOwnership();
+            $request->user()->twofaccounts()->save($twofaccount);
+        });
 
         // Possible group change
         $groupId        = Arr::get($validated, 'group_id', null);
@@ -462,7 +467,10 @@ class TwoFAccountController extends Controller
     {
         $this->authorize('delete', $twofaccount);
 
-        $twofaccount->delete();
+        DB::transaction(function () use ($twofaccount) {
+            $twofaccount->lockOwnership();
+            $twofaccount->delete();
+        });
 
         return response()->json(null, 204);
     }
@@ -488,7 +496,10 @@ class TwoFAccountController extends Controller
 
         $this->authorize('deleteEach', [new TwoFAccount, $twofaccounts]);
 
-        TwoFAccounts::delete($validated['ids']);
+        DB::transaction(function () use ($twofaccounts, $validated) {
+            $twofaccounts->each(fn (TwoFAccount $twofaccount) => $twofaccount->lockOwnership());
+            TwoFAccounts::delete($validated['ids']);
+        });
 
         return response()->json(null, 204);
     }
