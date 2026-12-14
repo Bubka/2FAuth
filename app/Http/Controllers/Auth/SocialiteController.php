@@ -74,7 +74,7 @@ class SocialiteController extends Controller
                     ->where(DB::raw('LOWER(oauth_id)'), strtolower($oauthId))
                     ->where(DB::raw('LOWER(oauth_provider)'), strtolower($driver))
                     ->get()
-                    ->first(fn (User $candidate) => $candidate->oauth_id === $oauthId);
+                    ->first(fn (User $candidate) => $candidate->oauth_id === strval($oauthId));
 
                 if (! $user) {
                     // Check whether the email is already used.
