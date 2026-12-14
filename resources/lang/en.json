@@ -114,6 +114,7 @@
     "error.sso_bad_provider_setup": "This SSO provider is not fully setup in your .env file",
     "error.sso_disabled": "SSO is disabled",
     "error.sso_email_already_used": "A user account with the same email address already exists but it is not linked to your external account ID (the ID is case-sensitive and may have changed at your SSO provider). Please contact the administrator of this 2FAuth server to fix the link.",
+    "error.sso_email_not_verified": "Your SSO provider reports that your email address is not verified. Verify it at your SSO provider and try again.",
     "error.sso_failed": "Authentication via SSO rejected",
     "error.sso_id_already_used": "This external account ID is already linked to another account",
     "error.sso_no_register": "No account is linked to your external account ID and registrations are disabled. If you already have an account on this 2FAuth server, its link to your SSO provider may be outdated (the ID is case-sensitive): Please contact the administrator of this 2FAuth server to fix the link.",

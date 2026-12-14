@@ -54,7 +54,20 @@ class SocialiteController extends Controller
 
             return redirect('/error?err=sso_failed');
         }
-        
+
+        // Only an explicit "false" is rejected, because many providers do not send the claim at all.
+        // Some providers send it as a string.
+        $emailVerifiedClaim = $socialiteUser->getRaw()['email_verified'] ?? null;
+        $emailVerified      = $emailVerifiedClaim === null
+            ? null
+            : filter_var($emailVerifiedClaim, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        if ($emailVerified === false) {
+            Log::notice(sprintf('SSO login rejected: the provider flags the email of external account "%s" as unverified', $socialiteUser->getId()));
+
+            return redirect('/error?err=sso_email_not_verified');
+        }
+
         $oauthId        = $socialiteUser->getId();
         $uniqueName     = $oauthId . '@' . $driver;
         $socialiteEmail = $socialiteUser->getEmail() ?? $uniqueName;

@@ -143,6 +143,81 @@ class SocialiteControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    #[DataProvider('unverifiedEmailClaimProvider')]
+    public function test_callback_rejects_a_new_user_when_the_email_is_flagged_as_unverified($claim)
+    {
+        $unverifiedSocialiteUser        = new \Laravel\Socialite\Two\User;
+        $unverifiedSocialiteUser->id    = 'attacker_id';
+        $unverifiedSocialiteUser->email = 'mailbox-owner@provider.com';
+        $unverifiedSocialiteUser->user  = ['email_verified' => $claim];
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($unverifiedSocialiteUser);
+
+        $response = $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $response->assertRedirect('/error?err=sso_email_not_verified');
+        $this->assertGuest('web-guard');
+        $this->assertDatabaseMissing('users', [
+            'oauth_id' => 'attacker_id',
+        ]);
+    }
+
+    public static function unverifiedEmailClaimProvider() : array
+    {
+        return [
+            'boolean false' => [false],
+            'string false'  => ['false'],
+        ];
+    }
+
+    #[Test]
+    public function test_callback_rejects_an_existing_user_when_the_email_is_flagged_as_unverified()
+    {
+        $this->socialiteUser->user = ['email_verified' => false];
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($this->socialiteUser);
+
+        $response = $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $response->assertRedirect('/error?err=sso_email_not_verified');
+        $this->assertGuest('web-guard');
+    }
+
+    #[Test]
+    #[DataProvider('acceptedEmailClaimProvider')]
+    public function test_callback_registers_a_new_user_when_the_email_is_verified_or_the_claim_is_missing($claim)
+    {
+        $newSocialiteUser        = new \Laravel\Socialite\Two\User;
+        $newSocialiteUser->id    = 'new_id';
+        $newSocialiteUser->name  = 'jane';
+        $newSocialiteUser->email = 'jane@provider.com';
+        $newSocialiteUser->user  = $claim;
+
+        Socialite::shouldReceive('driver->user')
+            ->andReturn($newSocialiteUser);
+
+        $response = $this->get('/socialite/callback/github', ['driver' => 'github']);
+
+        $response->assertRedirect('/accounts');
+        $this->assertDatabaseHas('users', [
+            'oauth_id' => 'new_id',
+            'email'    => 'jane@provider.com',
+        ]);
+    }
+
+    public static function acceptedEmailClaimProvider() : array
+    {
+        return [
+            'boolean true' => [['email_verified' => true]],
+            'string true'  => [['email_verified' => 'true']],
+            'null'         => [['email_verified' => null]],
+            'missing'      => [[]],
+        ];
+    }
+
+    #[Test]
     public function test_callback_does_not_authenticate_the_user_when_oauthid_has_different_case_than_registered_one()
     {
         $socialiteUpdatedUser           = new \Laravel\Socialite\Two\User;
