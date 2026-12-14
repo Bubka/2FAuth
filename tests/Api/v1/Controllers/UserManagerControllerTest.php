@@ -2,6 +2,7 @@
 
 namespace Tests\Api\v1\Controllers;
 
+use Tests\Data\EmailVerificationTestData;
 use Tests\Data\WebauthnRecoveryTestData;
 use App\Services\WebauthnRecoveryCodeService;
 use App\Api\v1\Controllers\UserManagerController;
@@ -11,6 +12,8 @@ use App\Facades\Settings;
 use App\Models\AuthLog;
 use App\Models\TwoFAccount;
 use App\Models\User;
+use App\Notifications\ConfirmEmailChange;
+use App\Notifications\EmailChangeRequested;
 use App\Notifications\ResetPassword;
 use App\Notifications\VerifyEmail;
 use App\Observers\UserObserver;
@@ -414,6 +417,321 @@ class UserManagerControllerTest extends FeatureTestCase
             ->json('PATCH', '/api/v1/users/' . $user->id . '/sso-id', ['oauth_id' => str_repeat('a', 201)])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('oauth_id');
+    }
+
+    /**
+     * Store an address as is, as the User mutator would lowercase it (accounts registered before it existed)
+     */
+    private function storeEmailAsIs(User $user, string $email) : void
+    {
+        DB::table('users')->where('id', $user->id)->update(['email' => $email]);
+    }
+
+    #[Test]
+    public function test_updateEmail_replaces_the_email_right_away_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+        $resetToken = Password::broker()->createToken($this->user);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'New.Address@Example.org'])
+            ->assertOk()
+            ->assertJsonPath('info.email', 'new.address@example.org')
+            ->assertJsonPath('info.pending_email', null);
+
+        $user = $this->user->fresh();
+        $this->assertSame('new.address@example.org', $user->email);
+        $this->assertNull($user->email_verified_at);
+        $this->assertFalse(Password::broker()->tokenExists($user, $resetToken));
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_updateEmail_replaces_the_email_and_sends_a_verification_link_when_verification_is_enforced()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $this->user->emailChangeRequest()->create(['email' => 'user.requested@example.org', 'token' => 'hashed']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'new.address@example.org'])
+            ->assertOk()
+            ->assertJsonPath('info.email', 'new.address@example.org')
+            ->assertJsonPath('info.email_verification_satisfied', false)
+            ->assertJsonPath('info.pending_email', null);
+
+        $user = $this->user->fresh();
+        $this->assertSame('new.address@example.org', $user->email);
+        $this->assertNull($user->email_verified_at);
+        $this->assertDatabaseCount('email_change_requests', 0);
+        Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+        // No email change process (needs a session) and no warning of the previous address
+        Notification::assertNotSentTo($user, ConfirmEmailChange::class);
+        Notification::assertNotSentTo($user, EmailChangeRequested::class);
+    }
+
+    #[Test]
+    public function test_updateEmail_sends_the_verification_link_to_the_new_address_only()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $oldEmail = $this->user->email;
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'new.address@example.org'])
+            ->assertOk();
+
+        Notification::assertSentTo($this->user->fresh(), VerifyEmail::class, function (VerifyEmail $notification, array $channels, User $notifiable) use ($oldEmail) {
+            return $notifiable->routeNotificationFor('mail', $notification) === 'new.address@example.org'
+                && str_contains($notification->toMail($notifiable)->actionUrl, sha1('new.address@example.org'))
+                && ! str_contains($notification->toMail($notifiable)->actionUrl, sha1($oldEmail));
+        });
+    }
+
+    #[Test]
+    public function test_updateEmail_keeps_the_new_address_when_the_verification_mail_cannot_be_sent()
+    {
+        $this->enforceEmailVerification();
+        Notification::shouldReceive('send')->andThrow(new \RuntimeException);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'new.address@example.org'])
+            ->assertStatus(424)
+            ->assertJsonPath('message', __('error.email_replaced_but_verification_mail_failed'));
+
+        $this->assertSame('new.address@example.org', $this->user->fresh()->email);
+        $this->assertNull($this->user->fresh()->email_verified_at);
+    }
+
+    #[Test]
+    public function test_updateEmail_unblocks_a_user_whose_address_is_the_case_variant_of_another_account()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $u1 = User::factory()->create(['password' => Hash::make('password-of-u1')]);
+        $u2 = User::factory()->create(['password' => Hash::make('password-of-u2')]);
+        $this->storeEmailAsIs($u1, 'John.Doe@Example.org');
+        $this->storeEmailAsIs($u2, 'john.doe@example.org');
+
+        // The login lowercases the address: U1 cannot sign in with its own address while U2 holds the lowercase one
+        $this->json('POST', '/user/login', ['email' => 'John.Doe@Example.org', 'password' => 'password-of-u1'])
+            ->assertUnauthorized();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $u1->id . '/email', ['email' => 'Fixed.Address@Example.org'])
+            ->assertOk()
+            ->assertJsonPath('info.email', 'fixed.address@example.org');
+
+        // The verification link works without any session
+        $link = null;
+        Notification::assertSentTo($u1->fresh(), VerifyEmail::class, function (VerifyEmail $notification, array $channels, User $notifiable) use (&$link) {
+            $link = $notification->toMail($notifiable)->actionUrl;
+
+            return true;
+        });
+        $this->app['auth']->forgetGuards();
+        $this->json('POST', $link)->assertNoContent();
+        $this->assertNotNull($u1->fresh()->email_verified_at);
+
+        // And U1 can now sign in with its new address
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web-guard');
+        $this->json('POST', '/user/login', ['email' => 'Fixed.Address@Example.org', 'password' => 'password-of-u1'])
+            ->assertOk()
+            ->assertJsonPath('id', $u1->id);
+    }
+
+    #[Test]
+    #[DataProvider('provideEnforcementStates')]
+    public function test_updateEmail_normalizes_the_case_right_away_and_keeps_the_verification(bool $enforced)
+    {
+        Notification::fake();
+        $this->enforceEmailVerification($enforced);
+        $this->storeEmailAsIs($this->user, 'John.Doe@Example.org');
+        $verifiedAt = $this->user->fresh()->email_verified_at;
+        $resetToken = Password::broker()->createToken($this->user->fresh());
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'John.Doe@Example.org'])
+            ->assertOk()
+            ->assertJsonPath('info.email', 'john.doe@example.org');
+
+        $user = $this->user->fresh();
+        $this->assertSame('john.doe@example.org', DB::table('users')->where('id', $user->id)->value('email'));
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertTrue($verifiedAt->equalTo($user->email_verified_at));
+        $this->assertFalse(Password::broker()->tokenExists($user, $resetToken));
+        $this->assertDatabaseCount('email_change_requests', 0);
+        Notification::assertNothingSent();
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function provideEnforcementStates() : array
+    {
+        return [
+            'VERIFICATION_ENFORCED'     => [true],
+            'VERIFICATION_NOT_ENFORCED' => [false],
+        ];
+    }
+
+    #[Test]
+    public function test_updateEmail_normalization_keeps_a_pending_email_change()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $this->storeEmailAsIs($this->user, 'John.Doe@Example.org');
+        $this->user->emailChangeRequest()->create(['email' => 'new.address@example.org', 'token' => 'hashed']);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'john.doe@example.org'])
+            ->assertOk()
+            ->assertJsonPath('info.pending_email', 'new.address@example.org');
+    }
+
+    #[Test]
+    public function test_updateEmail_with_the_current_address_changes_nothing()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => strtoupper($this->user->email)])
+            ->assertOk()
+            ->assertJsonPath('info.pending_email', null);
+
+        $this->assertDatabaseCount('email_change_requests', 0);
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_updateEmail_is_rejected_when_another_account_has_the_address_whatever_the_case()
+    {
+        $other = User::factory()->create(['name' => 'Jane Doe']);
+        $this->storeEmailAsIs($other, 'JOHN.DOE@EXAMPLE.ORG');
+        $this->storeEmailAsIs($this->user, 'John.Doe@Example.org');
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'john.doe@example.org'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        $this->assertSame('John.Doe@Example.org', DB::table('users')->where('id', $this->user->id)->value('email'));
+    }
+
+    #[Test]
+    public function test_updateEmail_names_the_conflicting_account()
+    {
+        $other = User::factory()->create(['name' => 'Jane Doe']);
+
+        $response = $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => $other->email])
+            ->assertStatus(422);
+
+        $this->assertStringContainsString('#' . $other->id, $response->json('errors.email.0'));
+        $this->assertStringContainsString('Jane Doe', $response->json('errors.email.0'));
+    }
+
+    #[Test]
+    public function test_updateEmail_allows_a_duplicate_to_be_fixed_by_renaming_the_other_account()
+    {
+        $other = User::factory()->create();
+        $this->storeEmailAsIs($other, 'JOHN.DOE@EXAMPLE.ORG');
+        $this->storeEmailAsIs($this->user, 'John.Doe@Example.org');
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $other->id . '/email', ['email' => 'jane.doe@example.org'])
+            ->assertOk();
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'john.doe@example.org'])
+            ->assertOk();
+
+        $this->assertSame('john.doe@example.org', DB::table('users')->where('id', $this->user->id)->value('email'));
+    }
+
+    #[Test]
+    #[DataProvider('provideInvalidEmails')]
+    public function test_updateEmail_requires_a_valid_email(string $email)
+    {
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => $email])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideInvalidEmails() : array
+    {
+        return [
+            'EMPTY'    => [''],
+            'MALFORMED' => ['not-an-email'],
+            'TOO_LONG' => [str_repeat('a', 190) . '@example.org'],
+        ];
+    }
+
+    #[Test]
+    public function test_updateEmail_applies_the_registration_restriction()
+    {
+        Settings::set('restrictRegistration', true);
+        Settings::set('restrictList', 'allowed@example.org');
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'other@example.org'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'allowed@example.org'])
+            ->assertOk();
+    }
+
+    #[Test]
+    public function test_updateEmail_is_rejected_for_sso_and_administrator_accounts()
+    {
+        $sso = User::factory()->ssoUser()->create();
+
+        foreach ([$sso, $this->anotherAdmin ?? User::factory()->administrator()->create()] as $target) {
+            $email = $target->email;
+
+            $this->actingAs($this->admin, 'api-guard')
+                ->json('PATCH', '/api/v1/users/' . $target->id . '/email', ['email' => 'new.address@example.org'])
+                ->assertStatus(400)
+                ->assertJsonPath('reason', __('error.cannot_edit_this_account_email'));
+
+            $this->assertSame($email, $target->fresh()->email);
+        }
+    }
+
+    #[Test]
+    public function test_updateEmail_is_rejected_when_the_reverse_proxy_guard_is_enabled()
+    {
+        config(['auth.auth_proxy_headers.user' => 'HTTP_REMOTE_USER', '2fauth.config.trustedProxies' => '127.0.0.1']);
+        User::factory()->administrator()->create([
+            'name'  => EmailVerificationTestData::PROXY_ADMIN_NAME,
+            'email' => EmailVerificationTestData::PROXY_ADMIN_NAME . '@remote',
+        ]);
+        $this->app['auth']->shouldUse(EmailVerificationTestData::REVERSE_PROXY_GUARD);
+
+        $this->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => 'new.address@example.org'], [
+            'HTTP_REMOTE_USER' => EmailVerificationTestData::PROXY_ADMIN_NAME,
+        ])
+            ->assertStatus(400)
+            ->assertJsonPath('reason', __('error.cannot_edit_this_account_email'));
+
+        $this->assertNotSame('new.address@example.org', $this->user->fresh()->email);
+    }
+
+    #[Test]
+    public function test_updateEmail_returns_forbidden_to_non_admin_user()
+    {
+        $this->actingAs($this->user, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->anotherUser->id . '/email', ['email' => 'new.address@example.org'])
+            ->assertForbidden();
+
+        $this->assertNotSame('new.address@example.org', $this->anotherUser->fresh()->email);
     }
 
     #[Test]

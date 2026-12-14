@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class EmailChangeService
@@ -55,10 +55,15 @@ class EmailChangeService
 
     /**
      * Apply the pending change if the token is valid
+     *
+     * @throws ValidationException when the new address cannot be used anymore. If another account took it
+     *                             in the meantime the request is cancelled, as it could never succeed.
      */
     public function confirm(User $user, string $token) : bool
     {
-        return DB::transaction(function () use ($user, $token) {
+        $isAddressTaken = false;
+
+        $confirmed = DB::transaction(function () use ($user, $token, &$isAddressTaken) {
             $pending = $user->emailChangeRequest()->lockForUpdate()->first();
 
             if (! $pending || ! $pending->accepts($token)) {
@@ -66,18 +71,45 @@ class EmailChangeService
             }
 
             // The situation may have changed since the request was made
+            if (User::where('email', $pending->email)->where('id', '!=', $user->id)->exists()) {
+                $pending->delete();
+                $isAddressTaken = true;
+
+                return false;
+            }
+
             Validator::validate(
                 ['email' => $pending->email],
-                ['email' => [
-                    Rule::unique('users')->ignore($user->id),
-                    new ComplyWithEmailRestrictionPolicy
-                ],
-            ]);
+                ['email' => [new ComplyWithEmailRestrictionPolicy]]
+            );
 
             $this->replace($user, $pending->email, now());
 
             return true;
         });
+
+        // Thrown once the transaction is committed, otherwise the cancellation of the request would be rolled back
+        if ($isAddressTaken) {
+            Log::info(sprintf('Email change request of user ID #%s cancelled: the address has been taken', $user->id));
+
+            throw ValidationException::withMessages(['email' => [__('error.email_change_address_taken')]]);
+        }
+
+        return $confirmed;
+    }
+
+    /**
+     * Store the current address of the user in lowercase, the only difference with the stored one being the case.
+     *
+     * The mailbox is the same, so the verification state and any pending email change are left untouched.
+     */
+    public function normalizeCase(User $user) : void
+    {
+        $this->deleteTokensKeyedByCurrentAddress($user);
+
+        $user->forceFill(['email' => $user->email])->save();
+
+        Log::info(sprintf('Email address of user ID #%s normalized', $user->id));
     }
 
     /**
@@ -85,9 +117,7 @@ class EmailChangeService
      */
     public function replace(User $user, string $email, ?DateTimeInterface $verifiedAt) : void
     {
-        // These tokens are keyed by the current address: delete them before it changes
-        Password::broker()->deleteToken($user);
-        Password::broker('webauthn')->deleteToken($user);
+        $this->deleteTokensKeyedByCurrentAddress($user);
 
         $user->forceFill([
             'email' => $email,
@@ -97,5 +127,16 @@ class EmailChangeService
         $user->emailChangeRequest()->delete();
 
         Log::info(sprintf('Email address of user ID #%s replaced', $user->id));
+    }
+
+    /**
+     * Delete the password reset and WebAuthn recovery tokens of the user.
+     *
+     * These tokens are keyed by the current address: they must be deleted before it changes.
+     */
+    private function deleteTokensKeyedByCurrentAddress(User $user) : void
+    {
+        Password::broker()->deleteToken($user);
+        Password::broker('webauthn')->deleteToken($user);
     }
 }

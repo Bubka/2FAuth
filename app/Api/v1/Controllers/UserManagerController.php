@@ -2,6 +2,7 @@
 
 namespace App\Api\v1\Controllers;
 
+use App\Api\v1\Requests\UserManagerEmailRequest;
 use App\Api\v1\Requests\UserManagerPromoteRequest;
 use App\Api\v1\Requests\UserManagerSsoIdRequest;
 use App\Api\v1\Requests\UserManagerStoreRequest;
@@ -11,6 +12,7 @@ use App\Facades\Settings;
 use App\Helpers\Helpers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\EmailChangeService;
 use App\Services\WebauthnRecoveryCodeService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Auth\PasswordBroker;
@@ -18,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -46,7 +49,7 @@ class UserManagerController extends Controller
     {
         $this->authorize('view', $user);
 
-        return new UserManagerResource($user);
+        return new UserManagerResource($user->loadCount('twofaccounts'));
     }
 
     /**
@@ -176,6 +179,62 @@ class UserManagerController extends Controller
         Log::notice(sprintf('External account ID of User ID #%s changed by User ID #%s', $user->id, $request->user()->id));
 
         return new UserManagerResource($user);
+    }
+
+    /**
+     * Replace the email address of a local non-administrator account
+     *
+     * - An address that only differs by case from the current one is normalized right away, whatever the
+     *   enforcement of the email verification: the mailbox is the same, so the verification is kept.
+     * - Any other address replaces the current one right away and is considered unverified. When the email
+     *   verification is enforced, a verification link is sent to it. The email change process is not used:
+     *   it needs a session opened with the current address, which an administrator may be fixing precisely
+     *   because the user cannot sign in with it (e.g. its case-variant is used by another account).
+     *
+     * Administrators are managed from the console, SSO accounts and auth proxy users have no email of their own.
+     *
+     * @return UserManagerResource|JsonResponse
+     */
+    public function updateEmail(UserManagerEmailRequest $request, User $user, EmailChangeService $emailChangeService)
+    {
+        $this->authorize('update', $user);
+
+        if ($user->isSsoAccount() || $user->isAdministrator() || Auth::getDefaultDriver() === 'reverse-proxy-guard') {
+            Log::notice(sprintf('Email update for User ID #%s rejected: not a local non-admin account or auth proxy enabled', $user->id));
+
+            return response()->json([
+                'message' => 'bad request',
+                'reason'  => __('error.cannot_edit_this_account_email'),
+            ], 400);
+        }
+
+        $email = $request->validated('email');
+
+        if ($email !== $user->email) {
+            if (strcasecmp($email, $user->email) === 0) {
+                $mode = 'normalization';
+                $emailChangeService->normalizeCase($user);
+            } else {
+                $mode = 'replacement';
+                $emailChangeService->replace($user, $email, null);
+            }
+
+            Log::notice(sprintf('Email address of User ID #%s updated by User ID #%s (%s)', $user->id, $request->user()->id, $mode));
+
+            if ($mode === 'replacement' && $user->requiresEmailVerification()) {
+                try {
+                    // The current address is not warned: the change is made by an administrator, not by the user
+                    $user->sendEmailVerificationNotification();
+                } catch (Throwable $e) {
+                    Log::error($e->getMessage());
+
+                    // The address is already replaced, the user can ask for a new link from the verification page
+                    return response()->json(['message' => __('error.email_replaced_but_verification_mail_failed')], 424);
+                }
+            }
+        }
+
+        return new UserManagerResource($user->refresh());
     }
 
     /**

@@ -26,6 +26,8 @@ class EmailVerificationTestData
 
     const REVERSE_PROXY_GUARD = 'reverse-proxy-guard';
 
+    const PROXY_ADMIN_NAME = 'proxyadmin';
+
     const SSO_PROVIDER = 'github';
 
     const RESTRICT_LIST = 'allowed@example.org';

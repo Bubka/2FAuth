@@ -28,6 +28,9 @@
     const conversionLink = ref(null)
     const conversionLinkValidity = ref(0)
 
+    // The email of local non-administrator accounts can be edited, unless authentication is delegated to a reverse proxy
+    const canEditEmail = computed(() => managedUser.value && ! managedUser.value.info.oauth_provider && ! managedUser.value.info.is_admin && ! $2fauth.config.proxyAuth)
+
     const props = defineProps({
         userId: [Number, String]
     })
@@ -276,18 +279,30 @@
                         </div>
                         <div class="column">
                             <p class="title is-4" :class="mode == 'dark' ? 'has-text-grey-lighter' : 'has-text-grey-dark'">
-                                <span class="has-text-weight-light has-text-grey-dark is-pulled-right">#{{ managedUser.info.id }}</span>{{ managedUser.info.name }}
+                                {{ managedUser.info.name }}
                             </p>
-                            <p class="subtitle is-6">{{ managedUser.info.email }}</p>
+                            <p class="subtitle is-6 mb-1">
+                                {{ managedUser.info.email }}
+                                <router-link v-if="canEditEmail" id="lnkEditEmail" class="button tag ml-2" :class="mode == 'dark' ? 'is-dark has-background-link' : 'is-white'" :to="{ name: 'admin.editUser', params: { userId: managedUser.info.id } }">
+                                    {{ $t('label.edit') }}
+                                </router-link>
+                            </p>
                         </div>
+                    </div>
+                    <!-- pending email banner -->
+                    <div v-if="managedUser.info.pending_email" class="notification is-warning is-size-7-mobile has-text-centered">
+                        {{ $t('message.email_change_pending_for_x', { email: managedUser.info.pending_email }) }}
                     </div>
                     <!-- oauth banner -->
                     <div v-if="managedUser.info.oauth_provider" class="notification is-dark is-size-7-mobile has-text-centered">
                         {{ $t('message.account_bound_to_x_via_oauth', { provider: managedUser.info.oauth_provider }) }}
                     </div>
-                    <div class="block is-size-6 is-size-7-mobile has-text-grey">
-                        {{ $t('message.registered_on_date', { date: managedUser.info.created_at }) }} - {{ $t('message.last_seen_on_date', { date: managedUser.info.last_seen_at }) }}
-                    </div>
+                    <p class="is-size-6 is-size-7-mobile has-text-grey">
+                        #{{ managedUser.info.id }} - {{ $t('message.registered_on_date', { date: managedUser.info.created_at }) }} - {{ $t('message.last_seen_on_date', { date: managedUser.info.last_seen_at }) }}
+                    </p>
+                    <p class="block has-text-grey-light">
+                        {{ $t('message.twofa_accounts_count', { count: managedUser.info.twofaccounts_count }) }}
+                    </p>
                     <!-- external account ID -->
                      <div v-if="managedUser.info.oauth_provider" class="block">
                         <div class="has-text-grey is-flex is-justify-content-space-between is-align-items-center">
@@ -313,7 +328,7 @@
                     <!-- access -->
                     <div v-if="!$2fauth.config.proxyAuth" class="block">
                         <!-- SSO account: no local password, conversion link or console recovery -->
-                        <div v-if="managedUser.info.oauth_provider" class="list-item is-size-6 is-size-6-mobile has-text-grey">
+                        <div v-if="managedUser.info.oauth_provider" class="list-item pt-0 is-size-6 is-size-6-mobile has-text-grey">
                             <div class="mb-3 is-flex is-justify-content-space-between">
                                 <div>
                                     <span class="has-text-weight-bold">{{ $t('heading.password') }}</span>
@@ -352,7 +367,7 @@
                             </div>
                         </div>
                         <!-- reset password -->
-                        <div v-else class="list-item is-size-6 is-size-6-mobile has-text-grey">
+                        <div v-else class="list-item pt-0 is-size-6 is-size-6-mobile has-text-grey">
                             <div class="mb-3 is-flex is-justify-content-space-between">
                                 <div>
                                     <span class="has-text-weight-bold">{{ $t('heading.password') }}</span>

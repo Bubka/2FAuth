@@ -208,6 +208,69 @@ class EmailChangeServiceTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_confirm_cancels_the_request_when_the_new_address_has_been_taken()
+    {
+        $token = $this->requestAndGetToken();
+        User::factory()->create(['email' => EmailVerificationTestData::NEW_EMAIL]);
+
+        try {
+            $this->service->confirm($this->user, $token);
+            $this->fail('A ValidationException was expected');
+        } catch (ValidationException $e) {
+            $this->assertSame([__('error.email_change_address_taken')], $e->errors()['email']);
+        }
+
+        $this->assertDatabaseMissing('email_change_requests', ['user_id' => $this->user->id]);
+    }
+
+    #[Test]
+    public function test_confirm_after_the_cancellation_tells_the_link_is_no_longer_valid()
+    {
+        $token = $this->requestAndGetToken();
+        User::factory()->create(['email' => EmailVerificationTestData::NEW_EMAIL]);
+
+        try {
+            $this->service->confirm($this->user, $token);
+        } catch (ValidationException) {
+        }
+
+        $this->assertFalse($this->service->confirm($this->user, $token));
+    }
+
+    #[Test]
+    public function test_first_confirmation_wins_when_two_accounts_requested_the_same_address()
+    {
+        $other      = User::factory()->create();
+        $firstToken = $this->requestAndGetToken();
+        $service    = $this->service;
+        $otherToken = (function () use ($other, $service) {
+            Notification::fake();
+            $service->request($other, EmailVerificationTestData::NEW_EMAIL);
+            $token = null;
+            Notification::assertSentTo($other, ConfirmEmailChange::class, function (ConfirmEmailChange $notification) use (&$token) {
+                $token = (fn () => $this->token)->call($notification);
+
+                return true;
+            });
+
+            return $token;
+        })();
+        $otherEmail = $other->email;
+
+        $this->assertTrue($this->service->confirm($this->user, $firstToken));
+
+        try {
+            $this->service->confirm($other, $otherToken);
+            $this->fail('A ValidationException was expected');
+        } catch (ValidationException) {
+        }
+
+        $this->assertSame(EmailVerificationTestData::NEW_EMAIL, $this->user->fresh()->email);
+        $this->assertSame($otherEmail, $other->fresh()->email);
+        $this->assertDatabaseMissing('email_change_requests', ['user_id' => $other->id]);
+    }
+
+    #[Test]
     public function test_confirm_rechecks_the_registration_restrictions()
     {
         $token = $this->requestAndGetToken();
@@ -217,6 +280,23 @@ class EmailChangeServiceTest extends FeatureTestCase
         $this->expectException(ValidationException::class);
 
         $this->service->confirm($this->user, $token);
+    }
+
+    #[Test]
+    public function test_confirm_keeps_the_request_when_it_is_refused_by_the_registration_restrictions()
+    {
+        $token = $this->requestAndGetToken();
+        Settings::set('restrictRegistration', true);
+        Settings::set('restrictList', EmailVerificationTestData::RESTRICT_LIST);
+
+        try {
+            $this->service->confirm($this->user, $token);
+        } catch (ValidationException) {
+        }
+
+        // The restriction is a setting that can be relaxed: the request may still succeed later
+        $this->assertDatabaseHas('email_change_requests', ['user_id' => $this->user->id]);
+        $this->assertNotSame(EmailVerificationTestData::NEW_EMAIL, $this->user->fresh()->email);
     }
 
     #[Test]

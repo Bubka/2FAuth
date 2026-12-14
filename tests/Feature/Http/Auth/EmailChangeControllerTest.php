@@ -126,7 +126,27 @@ class EmailChangeControllerTest extends FeatureTestCase
         $this->actingAs($this->user, 'web-guard')
             ->json('POST', '/user/email-change/confirm', ['token' => $token])
             ->assertStatus(422)
-            ->assertJsonValidationErrors('email');
+            ->assertJsonValidationErrors('email')
+            ->assertJsonPath('errors.email.0', __('error.email_change_address_taken'));
+    }
+
+    #[Test]
+    public function test_confirm_when_the_address_has_been_taken_cancels_the_request()
+    {
+        $token = $this->createPendingRequest();
+        User::factory()->create(['email' => EmailVerificationTestData::NEW_EMAIL]);
+
+        $this->actingAs($this->user, 'web-guard')
+            ->json('POST', '/user/email-change/confirm', ['token' => $token])
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('email_change_requests', ['user_id' => $this->user->id]);
+        $this->actingAs($this->user, 'web-guard')
+            ->json('GET', '/api/v1/user')
+            ->assertJsonPath('pending_email', null);
+        $this->actingAs($this->user, 'web-guard')
+            ->json('POST', '/user/email-change/confirm', ['token' => $token])
+            ->assertStatus(400);
     }
 
     #[Test]

@@ -14,6 +14,7 @@
 
     const isPending = ref(true)
     const isLinkInvalid = ref(! route.query.token || ! user.pendingEmail)
+    const rejectionMessage = ref(null)
     const form = reactive(new Form({
         token: route.query.token,
     }))
@@ -39,7 +40,12 @@
                 isLinkInvalid.value = true
             }
             else if (error.response.status === 422) {
-                notify.alert({ text: error.response.data.message, duration: -1 })
+                // The request may have been cancelled by the backend (address taken in the meantime):
+                // the profile is refreshed to get its actual state
+                rejectionMessage.value = error.response.data.errors?.email?.[0] ?? error.response.data.message
+                user.refreshProfile().catch(refreshError => {
+                    errorHandler.show(refreshError)
+                })
             }
             else {
                 errorHandler.show(error)
@@ -56,8 +62,13 @@
     <StackLayout>
         <template #content>
             <FormWrapper title="heading.confirm_email_change">
+                <!-- the new address cannot be used -->
+                <div v-if="rejectionMessage">
+                    <p class="block has-text-danger">{{ rejectionMessage }}</p>
+                    <RouterLink id="lnkAccountSettings" :to="{ name: 'settings.account' }" class="button is-link">{{ $t('link.go_to_account_settings') }}</RouterLink>
+                </div>
                 <!-- invalid, expired or replaced link -->
-                <div v-if="isLinkInvalid">
+                <div v-else-if="isLinkInvalid">
                     <p class="block">{{ $t('message.email_change_link_invalid') }}</p>
                     <RouterLink id="lnkAccountSettings" :to="{ name: 'settings.account' }" class="button is-link">{{ $t('link.go_to_account_settings') }}</RouterLink>
                 </div>
