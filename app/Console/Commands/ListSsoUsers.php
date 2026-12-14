@@ -27,6 +27,7 @@ class ListSsoUsers extends Command
     public function handle() : int
     {
         $users = User::query()
+            ->withCount('twofaccounts')
             ->whereNotNull('oauth_provider')
             ->where('oauth_provider', '!=', '')
             ->orderBy('id')
@@ -39,14 +40,16 @@ class ListSsoUsers extends Command
         }
 
         $this->table(
-            ['ID', 'Name', 'Email', 'Provider', 'External account ID', 'Administrator', 'Last seen at'],
+            ['ID', 'Name', 'Email', 'Provider', 'External account ID', '2FA items', 'Administrator', 'Created at', 'Last seen at'],
             $users->map(fn (User $user) => [
                 $user->id,
                 $user->name,
                 $user->email,
                 $user->oauth_provider,
                 $user->oauth_id,
+                $user->twofaccounts_count ?? 0,
                 $user->isAdministrator() ? 'yes' : 'no',
+                $user->created_at,
                 $user->last_seen_at,
             ])->all()
         );

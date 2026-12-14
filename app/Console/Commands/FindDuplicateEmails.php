@@ -29,6 +29,7 @@ class FindDuplicateEmails extends Command
     {
         /** @var Collection<string, Collection<int, User>> $groups */
         $groups = User::query()
+            ->withCount('twofaccounts')
             ->orderBy('id')
             ->get()
             ->groupBy(fn (User $user) => strtolower($user->email))
@@ -44,13 +45,15 @@ class FindDuplicateEmails extends Command
 
         foreach ($groups as $users) {
             $this->table(
-                ['ID', 'Name', 'Email', 'Administrator', 'Created at'],
+                ['ID', 'Name', 'Email', '2FA items', 'Administrator', 'Created at', 'Last seen at'],
                 $users->map(fn (User $user) => [
                     $user->id,
                     $user->name,
                     $user->email,
+                    $user->twofaccounts_count ?? 0,
                     $user->isAdministrator() ? 'yes' : 'no',
                     $user->created_at,
+                    $user->last_seen_at,
                 ])->all()
             );
         }
