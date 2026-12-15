@@ -953,33 +953,17 @@ class UserManagerControllerTest extends FeatureTestCase
     #[Test]
     public function test_revokePATs_flushes_pats()
     {
-        Artisan::call('passport:install', [
-            '--verbose'        => 2,
-            '--no-interaction' => 1,
-        ]);
+        $pat      = $this->createPersonalAccessToken($this->user);
+        $otherPat = $this->createPersonalAccessToken($this->anotherUser);
 
-        Artisan::call('passport:client', [
-            '--personal' => true,
-            '--name'     => config('app.name'),
-            '--provider' => config('guards.api-guard.provider', 'users'),
-        ]);
-
-        $this->withPasswordConfirmed()
-            ->actingAs($this->user, 'api-guard')
-            ->json('POST', '/oauth/personal-access-tokens', [
-                'name' => 'RandomTokenName',
-            ])
-            ->assertOk();
+        $this->assertTrue($this->personalAccessTokenIsAccepted($pat));
 
         $this->actingAs($this->admin, 'api-guard')
-            ->json('DELETE', '/api/v1/users/' . $this->user->id . '/pats');
+            ->json('DELETE', '/api/v1/users/' . $this->user->id . '/pats')
+            ->assertNoContent();
 
-        $tokens = $this->user->tokens()->get();
-        $tokens = $tokens->load('client')->filter(function ($token) {
-            return $token->client->personal_access_client && ! $token->revoked;
-        });
-
-        $this->assertCount(0, $tokens);
+        $this->assertFalse($this->personalAccessTokenIsAccepted($pat));
+        $this->assertTrue($this->personalAccessTokenIsAccepted($otherPat));
     }
 
     #[Test]
