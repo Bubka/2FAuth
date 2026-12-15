@@ -30,7 +30,13 @@ class RejectCrossOriginProxyRequestsMiddlewareTest extends FeatureTestCase
         $evil = 'https://attacker.invalid';
 
         return [
-            'cross-site GET'               => ['GET', ['Sec-Fetch-Site' => 'cross-site', 'Origin' => $evil], true],
+            'cross-site GET'               => ['GET', ['Sec-Fetch-Site' => 'cross-site', 'Origin' => $evil], false],
+            'cross-site HEAD'              => ['HEAD', ['Sec-Fetch-Site' => 'cross-site'], false],
+            'same-site GET'                => ['GET', ['Sec-Fetch-Site' => 'same-site'], false],
+            'same-origin GET'              => ['GET', ['Sec-Fetch-Site' => 'same-origin'], true],
+            'allowed origin GET'           => ['GET', ['Sec-Fetch-Site' => 'cross-site', 'Origin' => 'https://ok.example.net'], true],
+            'no browser header GET'        => ['GET', [], true],
+            'cross-site preflight'         => ['OPTIONS', ['Sec-Fetch-Site' => 'cross-site', 'Origin' => $evil], true],
             'same-origin'                  => ['POST', ['Sec-Fetch-Site' => 'same-origin'], true],
             'user or extension initiated'  => ['DELETE', ['Sec-Fetch-Site' => 'none'], true],
             'cross-site'                   => ['POST', ['Sec-Fetch-Site' => 'cross-site', 'Origin' => $evil], false],
@@ -80,35 +86,41 @@ class RejectCrossOriginProxyRequestsMiddlewareTest extends FeatureTestCase
     }
 
     #[Test]
-    #[DataProvider('hotpRequestProvider')]
-    public function test_hotp_retrieval_is_checked_despite_being_a_get_request(array $headers, bool $allowed) : void
+    #[DataProvider('getRequestProvider')]
+    public function test_get_routes_are_checked(string $uri, array $headers, bool $allowed) : void
     {
-        $response = $this->call('GET', '/api/v1/twofaccounts/1/otp', [], [], [], $headers);
+        $response = $this->call('GET', $uri, [], [], [], $headers);
 
         // Requests that pass are then rejected by the authentication layer, with another message
         $this->assertSame(! $allowed, $response->json('message') === __('error.unauthorized'));
     }
 
     /**
-     * @return array<string, array{array<string, string>, bool}>
+     * @return array<string, array{string, array<string, string>, bool}>
      */
-    public static function hotpRequestProvider() : array
+    public static function getRequestProvider() : array
     {
-        return [
+        $routes = [
+            'secrets' => '/api/v1/twofaccounts?withSecret=1',
+            'hotp'    => '/api/v1/twofaccounts/1/otp',
+            'count'   => '/api/v1/twofaccounts/count',
+        ];
+        $cases = [
             'cross-site'        => [['HTTP_SEC_FETCH_SITE' => 'cross-site'], false],
             'same-site'         => [['HTTP_SEC_FETCH_SITE' => 'same-site'], false],
             'foreign origin'    => [['HTTP_ORIGIN' => 'https://attacker.invalid'], false],
             'same-origin'       => [['HTTP_SEC_FETCH_SITE' => 'same-origin'], true],
             'no browser header' => [[], true],
         ];
-    }
+        $provided = [];
 
-    #[Test]
-    public function test_other_get_routes_are_not_checked() : void
-    {
-        $response = $this->call('GET', '/api/v1/twofaccounts/count', [], [], [], ['HTTP_SEC_FETCH_SITE' => 'cross-site']);
+        foreach ($routes as $routeName => $uri) {
+            foreach ($cases as $caseName => [$headers, $allowed]) {
+                $provided["$routeName, $caseName"] = [$uri, $headers, $allowed];
+            }
+        }
 
-        $this->assertNotSame(__('error.unauthorized'), $response->json('message'));
+        return $provided;
     }
 
     /**

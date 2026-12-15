@@ -8,9 +8,9 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 /**
- * CSRF protection for the API when authentication is delegated to a reverse proxy.
+ * Cross-origin protection for the API when authentication is delegated to a reverse proxy.
  *
- * In this mode the identity is attached by the proxy, so a request forged by a third
+ * In this mode the identity is attached by the proxy, so a request (read or write) forged by a third
  * party page may be authenticated without the user's consent. The other guards
  * are not concerned by this middleware.
  */
@@ -42,11 +42,14 @@ class RejectCrossOriginProxyRequests
      */
     private function isAllowed(Request $request) : bool
     {
-        // The real method is used on purpose: a POST must be checked even if
-        // it is overridden using _method or X-HTTP-Method-Override.
-        // Getting an HOTP is a GET request that is not safe: it increments the
-        // account counter, so it must go through the origin checks.
-        if (in_array($request->getRealMethod(), ['GET', 'HEAD', 'OPTIONS'], true) && ! $request->routeIs('twofaccounts.show.otp')) {
+        // Every method but OPTIONS is checked, including safe ones: a GET can have side
+        // effects (HOTP retrieval increments the counter) and, with a permissive CORS policy,
+        // a cross-origin page can read its response (secrets) when the browser attaches
+        // an ambient identity like a TLS client certificate.
+        // The real method is used on purpose so that a spoofed method (_method or
+        // X-HTTP-Method-Override) cannot downgrade a POST to an exempted one.
+        // Preflight requests carry no identity and return no data.
+        if ($request->getRealMethod() === 'OPTIONS') {
             return true;
         }
 
