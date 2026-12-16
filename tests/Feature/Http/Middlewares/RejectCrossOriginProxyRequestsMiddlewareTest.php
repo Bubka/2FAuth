@@ -123,6 +123,28 @@ class RejectCrossOriginProxyRequestsMiddlewareTest extends FeatureTestCase
         return $provided;
     }
 
+    #[Test]
+    #[DataProvider('forgedWebRouteProvider')]
+    public function test_behind_auth_web_routes_reject_cross_site_requests(string $method, string $uri) : void
+    {
+        $this->call($method, $uri, [], [], [], [
+            'HTTP_ORIGIN'         => 'https://attacker.invalid',
+            'HTTP_SEC_FETCH_SITE' => 'cross-site',
+        ])->assertForbidden()->assertExactJson(['message' => __('error.unauthorized')]);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function forgedWebRouteProvider() : array
+    {
+        return [
+            'clear cache' => ['POST', '/system/clear-cache'],
+            'test email'  => ['POST', '/system/test-email'],
+            'infos'       => ['GET', '/system/infos'],
+        ];
+    }
+
     /**
      * @return array<string, array{string, string}>
      */

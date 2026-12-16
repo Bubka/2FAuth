@@ -83,6 +83,7 @@ class Kernel extends HttpKernel
         ],
 
         'behind-auth' => [
+            RejectCrossOriginProxyRequests::class,
             EncryptCookies::class,
             AddQueuedCookiesToResponse::class,
             // \Illuminate\Session\Middleware\StartSession::class,
@@ -143,6 +144,7 @@ class Kernel extends HttpKernel
      * @var string[]
      */
     protected $middlewarePriority = [
+        RejectCrossOriginProxyRequests::class,
         StartSession::class,
         ShareErrorsFromSession::class,
         Authenticate::class,

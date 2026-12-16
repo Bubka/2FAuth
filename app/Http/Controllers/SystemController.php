@@ -83,26 +83,6 @@ class SystemController extends Controller
     }
 
     /**
-     * Clears all app caches and rebuild them
-     *
-     * @return JsonResponse
-     */
-    public function optimize(Request $request)
-    {
-        $configCode = Artisan::call('config:cache');
-        $routeCode  = Artisan::call('route:cache');
-        $eventCode  = Artisan::call('event:cache');
-        $viewCode   = Artisan::call('view:cache');
-
-        return response()->json([
-            'config-exit-code' => $configCode,
-            'route-exit-code'  => $routeCode,
-            'event-exit-code'  => $eventCode,
-            'view-exit-code'   => $viewCode,
-        ], 200);
-    }
-
-    /**
      * Clears application cache
      *
      * @return JsonResponse

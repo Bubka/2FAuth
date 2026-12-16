@@ -163,7 +163,7 @@ class SystemControllerTest extends FeatureTestCase
     public function test_clearcache_returns_success()
     {
         $response = $this->actingAs($this->admin, 'web-guard')
-            ->json('GET', '/system/clear-cache');
+            ->json('POST', '/system/clear-cache');
 
         $response->assertStatus(200);
     }
@@ -172,25 +172,7 @@ class SystemControllerTest extends FeatureTestCase
     public function test_clearcache_is_forbidden_to_user()
     {
         $response = $this->actingAs($this->user, 'web-guard')
-            ->json('GET', '/system/clear-cache');
-
-        $response->assertForbidden();
-    }
-
-    #[Test]
-    public function test_optimize_returns_success()
-    {
-        $response = $this->actingAs($this->admin, 'web-guard')
-            ->json('GET', '/system/optimize');
-
-        $response->assertStatus(200);
-    }
-
-    #[Test]
-    public function test_optimize_is_forbidden_to_user()
-    {
-        $response = $this->actingAs($this->user, 'web-guard')
-            ->json('GET', '/system/optimize');
+            ->json('POST', '/system/clear-cache');
 
         $response->assertForbidden();
     }

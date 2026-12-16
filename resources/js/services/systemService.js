@@ -32,15 +32,7 @@ export default {
      * @returns Promise
      */
     clearCache(config = {}) {
-        return webClient.get('system/clear-cache', { ...config })
+        return webClient.post('system/clear-cache', {}, { ...config })
     },
 
-    /**
-     * 
-     * @returns Promise
-     */
-    optimize(config = {}) {
-        return webClient.get('system/optimize', { ...config })
-    },
-    
 }
