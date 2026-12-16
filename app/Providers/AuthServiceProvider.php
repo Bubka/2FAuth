@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Extensions\RemoteUserProvider;
 use App\Extensions\WebauthnCredentialBroker;
+use App\Extensions\WebauthnStrictOriginCheck;
 use App\Extensions\WebauthnTwoFAuthUserProvider;
 use App\Helpers\Helpers;
 use App\Models\Group;
@@ -21,6 +22,8 @@ use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvid
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Laragear\WebAuthn\Assertion\Validator\AssertionValidator;
+use Laragear\WebAuthn\Assertion\Validator\Pipes\CheckRelyingPartyIdContained as AssertionOriginCheck;
+use Laragear\WebAuthn\Attestation\Validator\Pipes\CheckRelyingPartyIdContained as AttestationOriginCheck;
 use Laragear\WebAuthn\Auth\WebAuthnUserProvider;
 use RuntimeException;
 
@@ -45,6 +48,11 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function register() : void
     {
+        // Laragear accepts any child host of the relying party ID as a valid origin.
+        // We swap its origin pipes for a strict one.
+        $this->app->bind(AssertionOriginCheck::class, WebauthnStrictOriginCheck::class);
+        $this->app->bind(AttestationOriginCheck::class, WebauthnStrictOriginCheck::class);
+
         $this->app->singleton(
             WebauthnCredentialBroker::class,
             static function ($app) {

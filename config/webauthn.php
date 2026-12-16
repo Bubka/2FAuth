@@ -29,6 +29,9 @@ return [
     | all ceremonies. If you are using your app as a backend for an app or
     | UI you may set additional origins to check against the ceremonies.
     |
+    | Origins are matched exactly: subdomains of the application domain or of
+    | the relying party ID are NOT accepted unless explicitly listed here.
+    |
     | For multiple origins, separate them using comma, like `foo,bar`.
     */
 
