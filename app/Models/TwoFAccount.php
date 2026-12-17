@@ -106,6 +106,8 @@ class TwoFAccount extends Model
 
     public const URI_MAX_LENGTH = 2048;
 
+    public const SECRET_MAX_LENGTH = 1024;
+
     /**
      * List of OTP types supported by 2FAuth
      */

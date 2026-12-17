@@ -3,7 +3,9 @@
 namespace Tests\Api\v1\Requests;
 
 use App\Api\v1\Requests\TwoFAccountStoreRequest;
+use App\Models\TwoFAccount;
 use App\Rules\IsBase32Encoded;
+use App\Rules\IsWithinSecretMaxLength;
 use Illuminate\Foundation\Testing\WithoutMiddleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -17,6 +19,7 @@ use Tests\TestCase;
  */
 #[CoversClass(TwoFAccountStoreRequest::class)]
 #[CoversClass(IsBase32Encoded::class)]
+#[CoversClass(IsWithinSecretMaxLength::class)]
 class TwoFAccountStoreRequestTest extends TestCase
 {
     use WithoutMiddleware;
@@ -51,6 +54,11 @@ class TwoFAccountStoreRequestTest extends TestCase
     public static function provideValidData() : array
     {
         return [
+            [[
+                'account'  => 'MyAccount',
+                'otp_type' => 'totp',
+                'secret'   => str_repeat('A', TwoFAccount::SECRET_MAX_LENGTH),
+            ]],
             [[
                 'service'   => 'MyService',
                 'account'   => 'MyAccount',
@@ -127,6 +135,11 @@ class TwoFAccountStoreRequestTest extends TestCase
     public static function provideInvalidData() : array
     {
         return [
+            [[
+                'account'  => 'MyAccount',
+                'otp_type' => 'totp',
+                'secret'   => str_repeat('A', TwoFAccount::SECRET_MAX_LENGTH + 8),
+            ]],
             [[
                 'account'  => 'My:Account',
                 'otp_type' => 'totp',
