@@ -93,6 +93,7 @@ return [
         'contentSecurityPolicy' => envUnlessEmpty('CONTENT_SECURITY_POLICY', true),
         'phpMemoryLimitTempOverride' => envUnlessEmpty('PHP_MEMORY_LIMIT_TEMP_OVERRIDE', 512),
         'enforceEmailVerification' => envUnlessEmpty('ENFORCE_EMAIL_VERIFICATION', true),
+        'migrationMaxAccounts' => envUnlessEmpty('MIGRATION_MAX_ACCOUNTS', 1000),
     ],
 
     /*

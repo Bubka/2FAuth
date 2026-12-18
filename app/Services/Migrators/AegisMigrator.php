@@ -46,6 +46,8 @@ class AegisMigrator extends Migrator
             throw new InvalidMigrationDataException('Aegis');
         }
 
+        $this->assertItemCountWithinLimit($json['db']['entries']);
+
         /**
          * @var array<int|string, TwoFAccount> $twofaccounts
          */

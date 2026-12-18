@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Exceptions\EncryptedMigrationException;
 use App\Exceptions\InvalidMigrationDataException;
+use App\Exceptions\MigrationLimitExceededException;
 use App\Exceptions\UnsupportedMigrationException;
 use App\Facades\Icons;
 use App\Factories\MigratorFactory;
@@ -556,6 +557,58 @@ class MigratorTest extends TestCase
         $factory = new MigratorFactory;
 
         $migrator = $factory->create($payload);
+    }
+
+    #[Test]
+    public function test_google_auth_migrator_accepts_records_up_to_the_limit()
+    {
+        config(['2fauth.config.migrationMaxAccounts' => 5]);
+
+        $accounts = (new GoogleAuthMigrator)->migrate($this->emptyRecordsGoogleAuthUri(5));
+
+        $this->assertCount(5, $accounts);
+    }
+
+    #[Test]
+    public function test_google_auth_migrator_rejects_one_record_over_the_limit_before_building_accounts()
+    {
+        config(['2fauth.config.migrationMaxAccounts' => 5]);
+
+        $this->expectException(MigrationLimitExceededException::class);
+        $this->expectExceptionMessage('5');
+
+        (new GoogleAuthMigrator)->migrate($this->emptyRecordsGoogleAuthUri(6));
+    }
+
+    #[Test]
+    public function test_google_auth_migrator_rejects_a_huge_payload_of_empty_records_promptly()
+    {
+        $started = microtime(true);
+
+        try {
+            (new GoogleAuthMigrator)->migrate($this->emptyRecordsGoogleAuthUri(150000));
+            $this->fail('The migration limit exception was not thrown');
+        } catch (MigrationLimitExceededException $exception) {
+            $this->assertSame((string) config('2fauth.config.migrationMaxAccounts'), $exception->getMessage());
+        }
+
+        $this->assertLessThan(2, microtime(true) - $started);
+    }
+
+    #[Test]
+    public function test_plain_text_migrator_rejects_more_uris_than_the_limit()
+    {
+        config(['2fauth.config.migrationMaxAccounts' => 2]);
+
+        $this->expectException(MigrationLimitExceededException::class);
+
+        (new PlainTextMigrator)->migrate(implode(PHP_EOL, array_fill(0, 3, OtpTestData::TOTP_FULL_CUSTOM_URI_NO_IMG)));
+    }
+
+    protected function emptyRecordsGoogleAuthUri(int $count) : string
+    {
+        return MigrationTestData::GOOGLE_AUTH_MIGRATION_URI_PREFIX
+            . base64_encode(str_repeat(MigrationTestData::GOOGLE_AUTH_EMPTY_RECORD, $count));
     }
 
     /**

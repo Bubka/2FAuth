@@ -78,6 +78,8 @@ class TwoFASMigrator extends Migrator
             throw new InvalidMigrationDataException('2FAS Auth');
         }
 
+        $this->assertItemCountWithinLimit($json['services']);
+
         /**
          * @var array<int|string, TwoFAccount> $twofaccounts
          */

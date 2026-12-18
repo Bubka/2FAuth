@@ -28,6 +28,8 @@ class PlainTextMigrator extends Migrator
             throw new InvalidMigrationDataException('migration');
         }
 
+        $this->assertItemCountWithinLimit($otpauthURIs);
+
         /**
          * @var array<int|string, TwoFAccount> $twofaccounts
          */

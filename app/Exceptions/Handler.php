@@ -81,6 +81,12 @@ class Handler extends ExceptionHandler
             ], 400);
         });
 
+        $this->renderable(function (MigrationLimitExceededException $exception, $request) {
+            return response()->json([
+                'message' => __('error.migration_limit_exceeded', ['max' => $exception->getMessage()]),
+            ], 422);
+        });
+
         $this->renderable(function (UnsupportedMigrationException $exception, $request) {
             return response()->json([
                 'message' => __('error.unsupported_migration'),

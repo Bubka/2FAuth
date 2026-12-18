@@ -3,6 +3,7 @@
 namespace App\Services\Migrators;
 
 use App\Exceptions\InvalidMigrationDataException;
+use App\Exceptions\MigrationLimitExceededException;
 use App\Models\TwoFAccount;
 use App\Protobuf\GAuthValueMapping;
 use App\Protobuf\GoogleAuth\Payload;
@@ -19,6 +20,11 @@ use TypeError;
 class GoogleAuthMigrator extends Migrator
 {
     /**
+     * Upper bound of the encoded size of one OtpParameters record, used to cap the raw payload size.
+     */
+    protected const MAX_RECORD_BYTES = 512;
+
+    /**
      * Convert Google Authenticator migration URI to a set of TwoFAccount objects.
      *
      * @param  mixed  $migrationPayload  migration uri provided by Google Authenticator export feature
@@ -28,9 +34,12 @@ class GoogleAuthMigrator extends Migrator
     {
         try {
             $migrationData = base64_decode(urldecode(Str::replace('otpauth-migration://offline?data=', '', strval($migrationPayload))));
-            $protobuf      = new Payload;
+            $this->assertWireDataWithinLimits($migrationData);
+            $protobuf = new Payload;
             $protobuf->mergeFromString($migrationData);
             $otpParameters = $protobuf->getOtpParameters();
+        } catch (MigrationLimitExceededException $ex) {
+            throw $ex;
         } catch (Exception $ex) {
             Log::error('Protobuf failed to get OTP parameters from provided migration URI');
             Log::error($ex->getMessage());
@@ -76,6 +85,85 @@ class GoogleAuthMigrator extends Migrator
         }
 
         return collect($twofaccounts);
+    }
+
+    /**
+     * Check the size and the number of OtpParameters records of the raw protobuf data
+     * without instantiating any message, so the limits apply before the parser
+     * allocates one object per record.
+     *
+     * @throws MigrationLimitExceededException
+     * @throws InvalidMigrationDataException
+     */
+    protected function assertWireDataWithinLimits(string $data) : void
+    {
+        $maxAccounts = $this->maxAccounts();
+        $length      = strlen($data);
+
+        if ($length > $maxAccounts * self::MAX_RECORD_BYTES) {
+            throw new MigrationLimitExceededException((string) $maxAccounts);
+        }
+
+        $offset  = 0;
+        $records = 0;
+
+        while ($offset < $length) {
+            $tag      = $this->readVarint($data, $offset);
+            $wireType = $tag & 0x07;
+
+            switch ($wireType) {
+                case 0:
+                    $this->readVarint($data, $offset);
+                    break;
+                case 1:
+                    $offset += 8;
+                    break;
+                case 2:
+                    $size    = $this->readVarint($data, $offset);
+                    $offset += $size;
+                    break;
+                case 5:
+                    $offset += 4;
+                    break;
+                default:
+                    throw new InvalidMigrationDataException('Google Authenticator');
+            }
+
+            if ($offset > $length) {
+                throw new InvalidMigrationDataException('Google Authenticator');
+            }
+
+            // Field number 1 of the Payload message holds the OtpParameters records
+            if (($tag >> 3) === 1 && ++$records > $maxAccounts) {
+                throw new MigrationLimitExceededException((string) $maxAccounts);
+            }
+        }
+    }
+
+    /**
+     * Read a protobuf varint and move the offset after it.
+     *
+     * @throws InvalidMigrationDataException
+     */
+    protected function readVarint(string $data, int &$offset) : int
+    {
+        $length = strlen($data);
+        $value  = 0;
+
+        for ($shift = 0; $shift < 63; $shift += 7) {
+            if ($offset >= $length) {
+                throw new InvalidMigrationDataException('Google Authenticator');
+            }
+
+            $byte   = ord($data[$offset++]);
+            $value |= ($byte & 0x7F) << $shift;
+
+            if (($byte & 0x80) === 0) {
+                return $value;
+            }
+        }
+
+        throw new InvalidMigrationDataException('Google Authenticator');
     }
 
     /**

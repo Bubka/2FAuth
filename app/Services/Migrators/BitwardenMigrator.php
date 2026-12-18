@@ -89,6 +89,8 @@ class BitwardenMigrator extends Migrator
             throw new InvalidMigrationDataException('Bitwarden');
         }
 
+        $this->assertItemCountWithinLimit($json['items']);
+
         /**
          * @var array<int|string, TwoFAccount> $twofaccounts
          */

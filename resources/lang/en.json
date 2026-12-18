@@ -87,6 +87,7 @@
     "error.invalid_or_expired_link": "This confirmation link is invalid or has expired",
     "error.invalid_or_unknown_token": "Invalid or unknown personal access token",
     "error.invalid_x_migration": "Invalid or unreadable :appname data",
+    "error.migration_limit_exceeded": "The migration resource contains too many accounts (:max maximum)",
     "error.no_active_tab_found": "No active tab found",
     "error.no_authenticator_support_specified_algorithms": "No authenticators support specified algorithms",
     "error.no_entry_was_of_type_public_key": "No entry was of type 'public-key'",

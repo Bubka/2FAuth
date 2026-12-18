@@ -2577,6 +2577,20 @@ class TwoFAccountControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_migrate_gauth_payload_over_the_records_limit_returns_validation_error()
+    {
+        $this->actingAs($this->user, 'api-guard')
+            ->json('POST', '/api/v1/twofaccounts/migration', [
+                'payload' => MigrationTestData::GOOGLE_AUTH_MIGRATION_URI_PREFIX
+                    . base64_encode(str_repeat(MigrationTestData::GOOGLE_AUTH_EMPTY_RECORD, 150000)),
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure([
+                'message',
+            ]);
+    }
+
+    #[Test]
     public function test_migrate_invalid_gauth_payload_returns_bad_request()
     {
         $response = $this->actingAs($this->user, 'api-guard')
