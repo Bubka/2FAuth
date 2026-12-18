@@ -238,6 +238,40 @@ class UserManagerController extends Controller
     }
 
     /**
+     * Send a verification link to the email address of an unverified account
+     *
+     * The link always goes to the current address of the account. Unlike the automatic sendings,
+     * it is not held back by the cooldown: the administrator explicitly asks for it.
+     *
+     * @return JsonResponse
+     */
+    public function sendVerificationLink(Request $request, User $user)
+    {
+        $this->authorize('update', $user);
+
+        if (! $user->requiresEmailVerification() || $user->hasVerifiedEmail()) {
+            Log::notice(sprintf('Verification link for User ID #%s not sent: no verification pending for this account', $user->id));
+
+            return response()->json([
+                'message' => 'bad request',
+                'reason'  => __('error.no_email_verification_pending'),
+            ], 400);
+        }
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (Throwable $e) {
+            Log::error($e->getMessage());
+
+            return response()->json(['message' => __('error.email_sending_failed')], 424);
+        }
+
+        Log::info(sprintf('Verification link of User ID #%s sent on request of User ID #%s', $user->id, $request->user()->id));
+
+        return response()->json(null, 204);
+    }
+
+    /**
      * Store a newly created user in storage.
      *
      * @return JsonResponse

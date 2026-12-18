@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -35,6 +36,7 @@ use Laravel\Passport\Client;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 use Laravel\Passport\Token;
+use Throwable;
 
 /**
  * App\Models\User
@@ -103,6 +105,11 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
         'twofaccounts_count' => 'integer',
         'groups_count'       => 'integer',
     ];
+
+    /**
+     * Minimum delay between two automatic sendings of a verification link to the same user
+     */
+    public const VERIFICATION_LINK_COOLDOWN_MINUTES = 240;
 
     /**
      * User exposed observable events.
@@ -294,13 +301,63 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     /**
      * Send the email verification notification.
      *
+     * Whatever the reason of the sending, it starts the cooldown that prevents automatic sendings
+     * (see sendEmailVerificationNotificationUnlessRecent()) from flooding the mailbox.
+     *
      * @return void
      */
     public function sendEmailVerificationNotification() : void
     {
         if ($this->requiresEmailVerification()) {
             $this->notify((new VerifyEmail)->locale($this->preferredLocale() == 'browser' ? App::currentLocale() : $this->preferredLocale()));
+
+            Cache::put($this->verificationLinkCooldownKey(), true, now()->addMinutes(self::VERIFICATION_LINK_COOLDOWN_MINUTES));
         }
+    }
+
+    /**
+     * Send the email verification notification of an unverified user, unless one has been sent recently.
+     *
+     * Meant for automatic sendings (e.g. when the user signs in). It does nothing for users who are not
+     * concerned by the verification or who already verified their address. Returns whether a link has been sent.
+     */
+    public function sendEmailVerificationNotificationUnlessRecent() : bool
+    {
+        if (! $this->requiresEmailVerification() || $this->hasVerifiedEmail()) {
+            return false;
+        }
+
+        // Atomic: concurrent requests cannot both pass
+        if (! Cache::add($this->verificationLinkCooldownKey(), true, now()->addMinutes(self::VERIFICATION_LINK_COOLDOWN_MINUTES))) {
+            return false;
+        }
+
+        try {
+            $this->sendEmailVerificationNotification();
+        } catch (Throwable $e) {
+            // Nothing has been sent: the next attempt must not be held back
+            Cache::forget($this->verificationLinkCooldownKey());
+
+            throw $e;
+        }
+
+        return true;
+    }
+
+    /**
+     * Forget that a verification link has been sent to the user recently
+     */
+    public function resetVerificationLinkCooldown() : void
+    {
+        Cache::forget($this->verificationLinkCooldownKey());
+    }
+
+    /**
+     * Cache key of the cooldown between two automatic sendings of a verification link
+     */
+    private function verificationLinkCooldownKey() : string
+    {
+        return 'verification-link-sent:' . $this->getKey();
     }
 
     /**

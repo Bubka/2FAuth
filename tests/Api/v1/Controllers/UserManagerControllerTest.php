@@ -744,6 +744,113 @@ class UserManagerControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_sendVerificationLink_sends_the_link_to_an_unverified_account()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $unverified = User::factory()->unverified()->create();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $unverified->id . '/email/verification-link')
+            ->assertNoContent();
+
+        Notification::assertSentToTimes($unverified, VerifyEmail::class, 1);
+        Notification::assertSentTo($unverified, VerifyEmail::class, function (VerifyEmail $notification, array $channels, User $notifiable) use ($unverified) {
+            return $notifiable->routeNotificationFor('mail', $notification) === $unverified->email;
+        });
+    }
+
+    #[Test]
+    public function test_sendVerificationLink_is_not_held_back_by_the_automatic_sending_cooldown()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $unverified = User::factory()->unverified()->create();
+        $unverified->sendEmailVerificationNotification();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $unverified->id . '/email/verification-link')
+            ->assertNoContent();
+
+        Notification::assertSentToTimes($unverified, VerifyEmail::class, 2);
+    }
+
+    #[Test]
+    public function test_sendVerificationLink_is_rejected_when_no_verification_is_pending()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $sso = User::factory()->ssoUser()->unverified()->create();
+
+        foreach ([$this->user, $sso] as $target) {
+            $this->actingAs($this->admin, 'api-guard')
+                ->json('POST', '/api/v1/users/' . $target->id . '/email/verification-link')
+                ->assertStatus(400)
+                ->assertJsonPath('reason', __('error.no_email_verification_pending'));
+        }
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_sendVerificationLink_is_rejected_when_verification_is_not_enforced()
+    {
+        Notification::fake();
+        $unverified = User::factory()->unverified()->create();
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $unverified->id . '/email/verification-link')
+            ->assertStatus(400);
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_sendVerificationLink_returns_failed_dependency_when_the_mail_cannot_be_sent()
+    {
+        $this->enforceEmailVerification();
+        $unverified = User::factory()->unverified()->create();
+        Notification::shouldReceive('send')->andThrow(new \RuntimeException);
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $unverified->id . '/email/verification-link')
+            ->assertStatus(424)
+            ->assertJsonStructure(['message']);
+    }
+
+    #[Test]
+    public function test_sendVerificationLink_is_throttled()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $unverified = User::factory()->unverified()->create();
+
+        for ($i = 0; $i < 6; $i++) {
+            $this->actingAs($this->admin, 'api-guard')
+                ->json('POST', '/api/v1/users/' . $unverified->id . '/email/verification-link')
+                ->assertNoContent();
+        }
+
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $unverified->id . '/email/verification-link')
+            ->assertStatus(429);
+    }
+
+    #[Test]
+    public function test_sendVerificationLink_returns_forbidden_to_non_admin_user()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $unverified = User::factory()->unverified()->create();
+
+        $this->actingAs($this->user, 'api-guard')
+            ->json('POST', '/api/v1/users/' . $unverified->id . '/email/verification-link')
+            ->assertForbidden();
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
     public function test_updateSsoId_returns_forbidden_to_non_admin_user()
     {
         $sso = User::factory()->ssoUser()->create(['oauth_id' => 'alice']);

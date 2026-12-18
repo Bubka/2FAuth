@@ -10,6 +10,7 @@ use App\Listeners\Authentication\FailedLoginListener;
 use App\Listeners\Authentication\LoginListener;
 use App\Models\User;
 use App\Notifications\SignedInWithNewDeviceNotification;
+use App\Notifications\VerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Config;
@@ -146,6 +147,37 @@ class WebAuthnLoginControllerTest extends FeatureTestCase
             ->assertOk()
             ->assertJsonPath('email_verification_satisfied', false)
             ->assertJsonPath('pending_email', null);
+    }
+
+    #[Test]
+    public function test_webauthn_login_of_an_unverified_local_user_sends_a_verification_link()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $this->user->forceFill(['email_verified_at' => null])->save();
+        $this->createWebauthnCredential(self::CREDENTIAL_ID_ALT, $this->user->id, self::USER_ID_ALT);
+        $this->addWebauthnChallengeToSession();
+
+        $this->json('POST', '/webauthn/login', self::ASSERTION_RESPONSE)->assertOk();
+
+        Notification::assertSentToTimes($this->user, VerifyEmail::class, 1);
+    }
+
+    #[Test]
+    public function test_webauthn_login_of_an_sso_user_sends_no_verification_link()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        Settings::set('enableSso', true);
+        $this->user->forceFill(['email_verified_at' => null, 'oauth_provider' => 'github', 'oauth_id' => 'foo'])->save();
+        $this->createWebauthnCredential(self::CREDENTIAL_ID_ALT, $this->user->id, self::USER_ID_ALT);
+        $this->addWebauthnChallengeToSession();
+
+        $this->json('POST', '/webauthn/login', self::ASSERTION_RESPONSE)
+            ->assertOk()
+            ->assertJsonPath('email_verification_satisfied', true);
+
+        Notification::assertNotSentTo($this->user, VerifyEmail::class);
     }
 
     #[Test]

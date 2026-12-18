@@ -27,8 +27,9 @@
     const showFullLogLink = ref(false)
     const conversionLink = ref(null)
     const conversionLinkValidity = ref(0)
+    const isSendingVerificationLink = ref(false)
 
-    // The email of local non-administrator accounts can be edited, unless authentication is delegated to a reverse proxy
+    const isEmailVerificationPending = computed(() => managedUser.value && managedUser.value.info.email_verification_satisfied === false)
     const canEditEmail = computed(() => managedUser.value && ! managedUser.value.info.oauth_provider && ! managedUser.value.info.is_admin && ! $2fauth.config.proxyAuth)
 
     const props = defineProps({
@@ -95,6 +96,34 @@
                 }
             })
         }
+    }
+
+    /**
+     * Sends a verification link to the address of the account
+     */
+    function sendVerificationLink() {
+        isSendingVerificationLink.value = true
+
+        userService.sendVerificationLink(managedUser.value.info.id, { returnError: true })
+        .then(() => {
+            notify.success({ text: t('notification.verification_link_sent_to_x', { email: managedUser.value.info.email }) })
+        })
+        .catch(error => {
+            if (error.response.status === 400) {
+                // The state of the account changed in the meantime (e.g. verified by the user)
+                notify.alert({ text: error.response.data.reason })
+                getUser()
+            }
+            else if (error.response.status === 424 || error.response.status === 429) {
+                notify.alert({ text: error.response.data.message })
+            }
+            else {
+                errorHandler.show(error)
+            }
+        })
+        .finally(() => {
+            isSendingVerificationLink.value = false
+        })
     }
 
     /**
@@ -266,8 +295,8 @@
                                     <li><button @click="scrollTo(lastAccessesRef)">{{ $t('heading.last_accesses') }}</button></li>
                                 </ul>
                             </li>
-                            <li><button @click="scrollTo(preferencesRef)">{{ $t('heading.preferences') }}</button></li>
                             <li><button @click="scrollTo(dangerZoneRef)">{{ $t('heading.danger_zone') }}</button></li>
+                            <li><button @click="scrollTo(preferencesRef)">{{ $t('heading.preferences') }}</button></li>
                         </ul>
                     </aside>
                 </div>
@@ -289,20 +318,29 @@
                             </p>
                         </div>
                     </div>
+                    <!-- user info -->
+                    <p class="is-size-6 is-size-7-mobile has-text-grey">
+                        #{{ managedUser.info.id }} - {{ $t('message.registered_on_date', { date: managedUser.info.created_at }) }} - {{ $t('message.last_seen_on_date', { date: managedUser.info.last_seen_at }) }}
+                    </p>
+                    <!-- 2FA count -->
+                    <p class="block has-text-grey-light">
+                        {{ $t('message.twofa_accounts_count', { count: managedUser.info.twofaccounts_count }) }}
+                    </p>
                     <!-- pending email banner -->
                     <div v-if="managedUser.info.pending_email" class="notification is-warning is-size-7-mobile has-text-centered">
                         {{ $t('message.email_change_pending_for_x', { email: managedUser.info.pending_email }) }}
+                    </div>
+                    <!-- unverified email banner -->
+                    <div v-if="isEmailVerificationPending" class="notification is-warning is-size-7-mobile has-text-centered">
+                        <span class="is-block mb-2">{{ $t('message.email_not_verified_by_admin_help') }}</span>
+                        <VueButton id="btnSendVerificationLink" nativeType="button" :isLoading="isSendingVerificationLink" class="is-small" :color="'is-dark'" @click="sendVerificationLink">
+                            {{ $t('label.resend_verification_link') }}
+                        </VueButton>
                     </div>
                     <!-- oauth banner -->
                     <div v-if="managedUser.info.oauth_provider" class="notification is-dark is-size-7-mobile has-text-centered">
                         {{ $t('message.account_bound_to_x_via_oauth', { provider: managedUser.info.oauth_provider }) }}
                     </div>
-                    <p class="is-size-6 is-size-7-mobile has-text-grey">
-                        #{{ managedUser.info.id }} - {{ $t('message.registered_on_date', { date: managedUser.info.created_at }) }} - {{ $t('message.last_seen_on_date', { date: managedUser.info.last_seen_at }) }}
-                    </p>
-                    <p class="block has-text-grey-light">
-                        {{ $t('message.twofa_accounts_count', { count: managedUser.info.twofaccounts_count }) }}
-                    </p>
                     <!-- external account ID -->
                      <div v-if="managedUser.info.oauth_provider" class="block">
                         <div class="has-text-grey is-flex is-justify-content-space-between is-align-items-center">
@@ -319,10 +357,6 @@
                         <div class="help">
                             <span class="help">{{ $t('message.oauth_id_edit_help') }}</span>
                         </div>
-                    </div>
-                    <!-- isAdmin option -->
-                    <div class="block">
-                        <FormCheckbox v-model="managedUser.info.is_admin" @update:model-value="val => saveAdminRole(val === true)" :isDanger="true" fieldName="is_admin" label="field.is_admin" help="field.is_admin.help" />
                     </div>
                     <h2 v-if="!$2fauth.config.proxyAuth" ref="heading-access" class="title is-4">{{ $t('heading.access') }}</h2>
                     <!-- access -->
@@ -437,19 +471,13 @@
                             {{ $t('link.see_full_log') }}.
                         </router-link>
                     </div>
-                    <!-- preferences -->
-                    <h2 ref="heading-preferences" class="title is-4">{{ $t('heading.preferences') }}</h2>
-                    <div class="about-debug box is-family-monospace is-size-7 is-shadowless">
-                        <CopyButton id="btnCopyEnvVars" :token="listUserPreferences?.innerText" />
-                        <ul ref="listUserPreferences" id="listUserPreferences">
-                            <li v-for="(value, preference) in managedUser.info.preferences" :value="value" :key="preference">
-                                <b>{{preference}}</b>: <span class="has-text-grey">{{value}}</span>
-                            </li>
-                        </ul>
-                    </div>
                     <!-- danger zone -->
                     <h2 ref="heading-dangerZone" class="title is-4 has-text-danger">{{ $t('heading.danger_zone') }}</h2>
-                    <div class="is-left-bordered-danger">
+                    <!-- isAdmin option -->
+                    <div class="block">
+                        <FormCheckbox v-model="managedUser.info.is_admin" @update:model-value="val => saveAdminRole(val === true)" :isDanger="true" fieldName="is_admin" label="field.is_admin" help="field.is_admin.help" />
+                    </div>
+                    <div class="block is-left-bordered-danger">
                         <div class="block is-size-6 is-size-7-mobile">
                             {{  $t('message.delete_this_user_legend') }}
                             <span class="is-block has-text-grey has-text-weight-bold">
@@ -459,6 +487,16 @@
                         <button type="button" class="button is-danger" @click="deleteUser" title="delete">
                             {{  $t('label.delete_this_user') }}
                         </button>
+                    </div>
+                    <!-- preferences -->
+                    <h2 ref="heading-preferences" class="title is-4">{{ $t('heading.preferences') }}</h2>
+                    <div class="about-debug box is-family-monospace is-size-7 is-shadowless">
+                        <CopyButton id="btnCopyEnvVars" :token="listUserPreferences?.innerText" />
+                        <ul ref="listUserPreferences" id="listUserPreferences">
+                            <li v-for="(value, preference) in managedUser.info.preferences" :value="value" :key="preference">
+                                <b>{{preference}}</b>: <span class="has-text-grey">{{value}}</span>
+                            </li>
+                        </ul>
                     </div>
                 </div>
             </ResponsiveWidthWrapper>

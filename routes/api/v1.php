@@ -90,6 +90,7 @@ Route::group(['middleware' => ['auth:api-guard', 'admin']], function () {
     Route::post('users/{user}/sso-conversion', [UserManagerController::class, 'createSsoConversionLink'])->name('users.sso.conversion');
     Route::patch('users/{user}/sso-id', [UserManagerController::class, 'updateSsoId'])->name('users.sso.id');
     Route::patch('users/{user}/email', [UserManagerController::class, 'updateEmail'])->name('users.email');
+    Route::post('users/{user}/email/verification-link', [UserManagerController::class, 'sendVerificationLink'])->middleware('throttle:6,1')->name('users.email.verification');
     Route::patch('users/{user}/promote', [UserManagerController::class, 'promote'])->name('users.promote');
     Route::delete('users/{user}/pats', [UserManagerController::class, 'revokePATs'])->name('users.revoke.pats');
     Route::delete('users/{user}/credentials', [UserManagerController::class, 'revokeWebauthnCredentials'])->name('users.revoke.credentials');

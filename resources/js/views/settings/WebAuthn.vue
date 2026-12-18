@@ -448,10 +448,10 @@
                 <div v-if="isRecoverySession && credentials.length === 0 && ! isFetching" class="notification is-info">
                     {{ $t('message.recovery_register_a_new_device') }}
                 </div>
-                <div v-if="recoveryRequest.pending" class="notification is-warning has-text-centered">
-                    <span class="is-block block">{{ $t('message.webauthn_recovery_pending', { date: new Date(recoveryRequest.available_at).toLocaleString() }) }}</span>
+                <div v-if="recoveryRequest.pending" class="notification is-warning has-text-centered is-size-7-mobile">
+                    <span class="is-block mb-2">{{ $t('message.webauthn_recovery_pending', { date: new Date(recoveryRequest.available_at).toLocaleString() }) }}</span>
                     <div class="buttons is-centered">
-                        <VueButton id="btnCancelRecovery" nativeType="button" :color="'is-dark'" :isLoading="isCancelling" @click="cancelRecoveryRequest">
+                        <VueButton id="btnCancelRecovery" nativeType="button" :color="'is-dark is-small'" :isLoading="isCancelling" @click="cancelRecoveryRequest">
                             {{ $t('label.cancel_recovery') }}
                         </VueButton>
                     </div>

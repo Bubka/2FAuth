@@ -168,6 +168,16 @@ export default {
     },
 
     /**
+     * Send a verification link to the email address of an unverified user
+     *
+     * @param {number} id
+     * @returns promise
+     */
+    sendVerificationLink(id, config = {}) {
+        return apiClient.post('/users/' + id + '/email/verification-link', {}, { ...config })
+    },
+
+    /**
      * Delete user
      * 
      * @returns promise

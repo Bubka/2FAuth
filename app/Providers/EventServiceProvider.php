@@ -14,6 +14,7 @@ use App\Events\VisitedByProxyUser;
 use App\Listeners\Authentication\CancelWebauthnRecovery;
 use App\Listeners\Authentication\FailedLoginListener;
 use App\Listeners\Authentication\LoginListener;
+use App\Listeners\Authentication\SendEmailVerificationLinkOnLogin;
 use App\Listeners\Authentication\LogoutListener;
 use App\Listeners\Authentication\OtherDeviceLogoutListener;
 use App\Listeners\Authentication\RevokeBrowserApiToken;
@@ -105,6 +106,7 @@ class EventServiceProvider extends ServiceProvider
         Login::class => [
             LoginListener::class,
             CancelWebauthnRecovery::class,
+            SendEmailVerificationLinkOnLogin::class,
         ],
         Failed::class => [
             FailedLoginListener::class,

@@ -813,6 +813,92 @@ class UserModelTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_sendEmailVerificationNotificationUnlessRecent_sends_once_per_cooldown()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+
+        $this->assertTrue($user->sendEmailVerificationNotificationUnlessRecent());
+        $this->assertFalse($user->sendEmailVerificationNotificationUnlessRecent());
+
+        $this->travel(User::VERIFICATION_LINK_COOLDOWN_MINUTES + 1)->minutes();
+        $this->assertTrue($user->sendEmailVerificationNotificationUnlessRecent());
+
+        Notification::assertSentToTimes($user, VerifyEmail::class, 2);
+    }
+
+    #[Test]
+    public function test_sendEmailVerificationNotification_starts_the_cooldown()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+
+        $user->sendEmailVerificationNotification();
+
+        $this->assertFalse($user->sendEmailVerificationNotificationUnlessRecent());
+    }
+
+    #[Test]
+    public function test_explicit_sendings_are_not_held_back_by_the_cooldown()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+
+        $user->sendEmailVerificationNotification();
+        $user->sendEmailVerificationNotification();
+
+        Notification::assertSentToTimes($user, VerifyEmail::class, 2);
+    }
+
+    #[Test]
+    public function test_sendEmailVerificationNotificationUnlessRecent_ignores_verified_and_unconcerned_users()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+
+        $this->assertFalse(User::factory()->create()->sendEmailVerificationNotificationUnlessRecent());
+        $this->assertFalse(User::factory()->ssoUser()->unverified()->create()->sendEmailVerificationNotificationUnlessRecent());
+
+        $this->enforceEmailVerification(false);
+        $this->assertFalse(User::factory()->unverified()->create()->sendEmailVerificationNotificationUnlessRecent());
+
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_a_failed_sending_does_not_start_the_cooldown()
+    {
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+        Notification::shouldReceive('send')->once()->andThrow(new \RuntimeException('mail down'));
+
+        try {
+            $user->sendEmailVerificationNotificationUnlessRecent();
+            $this->fail('The failure must be rethrown');
+        } catch (\RuntimeException) {
+        }
+
+        Notification::swap(new \Illuminate\Support\Testing\Fakes\NotificationFake);
+        $this->assertTrue($user->sendEmailVerificationNotificationUnlessRecent());
+    }
+
+    #[Test]
+    public function test_resetVerificationLinkCooldown_allows_a_new_automatic_sending()
+    {
+        Notification::fake();
+        $this->enforceEmailVerification();
+        $user = User::factory()->unverified()->create();
+        $user->sendEmailVerificationNotificationUnlessRecent();
+
+        $user->resetVerificationLinkCooldown();
+
+        $this->assertTrue($user->sendEmailVerificationNotificationUnlessRecent());
+    }
+
+    #[Test]
     public function test_routeNotificationForMail_targets_the_new_address_for_an_email_change_confirmation()
     {
         $user = User::factory()->create();
