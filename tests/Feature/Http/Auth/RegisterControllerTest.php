@@ -155,6 +155,45 @@ class RegisterControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_register_fails_validation_when_email_is_not_a_string()
+    {
+        foreach ([[self::EMAIL], ['address' => self::EMAIL]] as $email) {
+            $this->json('POST', '/user', [
+                'name'                  => self::USERNAME,
+                'email'                 => $email,
+                'password'              => self::PASSWORD,
+                'password_confirmation' => self::PASSWORD,
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('email');
+        }
+    }
+
+    #[Test]
+    public function test_register_fails_validation_when_email_is_not_a_string_and_registration_is_disabled()
+    {
+        Settings::set('disableRegistration', true);
+
+        $this->json('POST', '/user', [
+            'name'                  => self::USERNAME,
+            'email'                 => [self::EMAIL],
+            'password'              => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])
+            ->assertUnprocessable();
+    }
+
+    #[Test]
+    public function test_register_is_throttled()
+    {
+        foreach (range(1, 10) as $attempt) {
+            $this->json('POST', '/user', ['email' => [self::EMAIL]])->assertUnprocessable();
+        }
+
+        $this->json('POST', '/user', ['email' => [self::EMAIL]])->assertStatus(429);
+    }
+
+    #[Test]
     public function test_register_succeeds_when_email_is_in_restricted_list()
     {
         Settings::set('restrictRegistration', true);

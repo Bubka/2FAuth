@@ -428,6 +428,15 @@ class UserManagerControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_updateEmail_fails_validation_when_email_is_not_a_string()
+    {
+        $this->actingAs($this->admin, 'api-guard')
+            ->json('PATCH', '/api/v1/users/' . $this->user->id . '/email', ['email' => ['new.address@example.org']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+    }
+
+    #[Test]
     public function test_updateEmail_replaces_the_email_right_away_when_verification_is_not_enforced()
     {
         Notification::fake();

@@ -41,7 +41,7 @@ class TwoFAccountUriRequest extends FormRequest
     protected function prepareForValidation()
     {
         $this->merge([
-            'custom_otp' => strtolower($this->custom_otp),
+            'custom_otp' => is_array($this->custom_otp) ? $this->custom_otp : strtolower($this->custom_otp),
         ]);
     }
 }

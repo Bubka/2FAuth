@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Route;
  * Routes that only work for unauthenticated user (otherwise, the user is logged out)
  */
 Route::group(['middleware' => ['rejectIfDemoMode', 'rejectIfSsoOnly', 'forceLogout']], function () {
-    Route::post('user', [RegisterController::class, 'register'])->name('user.register');
+    Route::post('user', [RegisterController::class, 'register'])->name('user.register')->middleware('throttle:10,1');
 });
 
 Route::middleware(['rejectIfDemoMode', 'rejectIfSsoOnlyAndNotForAdmin', 'forceLogout'])->group(function () {

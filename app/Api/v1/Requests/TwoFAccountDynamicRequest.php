@@ -56,8 +56,8 @@ class TwoFAccountDynamicRequest extends FormRequest
     protected function prepareForValidation()
     {
         $this->merge([
-            'otp_type'  => strtolower($this->otp_type),
-            'algorithm' => strtolower($this->algorithm),
+            'otp_type'  => is_array($this->otp_type) ? $this->otp_type : strtolower($this->otp_type),
+            'algorithm' => is_array($this->algorithm) ? $this->algorithm : strtolower($this->algorithm),
         ]);
 
         if ($this->has('group_id') && $this->group_id === '') {

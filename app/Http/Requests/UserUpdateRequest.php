@@ -52,7 +52,7 @@ class UserUpdateRequest extends FormRequest
     protected function prepareForValidation()
     {
         $this->merge([
-            'email' => strtolower($this->email),
+            'email' => is_array($this->email) ? $this->email : strtolower($this->email),
         ]);
     }
 }

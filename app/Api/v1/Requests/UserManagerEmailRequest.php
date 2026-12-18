@@ -48,7 +48,7 @@ class UserManagerEmailRequest extends FormRequest
     protected function prepareForValidation()
     {
         $this->merge([
-            'email' => strtolower(trim((string) $this->email)),
+            'email' => is_array($this->email) ? $this->email : strtolower(trim((string) $this->email)),
         ]);
     }
 
@@ -60,11 +60,15 @@ class UserManagerEmailRequest extends FormRequest
      */
     protected function isNotUsedByAnotherAccount(string $attribute, mixed $value, Closure $fail) : void
     {
+        if (! is_string($value)) {
+            return;
+        }
+
         /** @var User $user */
         $user = $this->route('user');
 
         $other = User::query()
-            ->where(DB::raw('LOWER(email)'), strtolower((string) $value))
+            ->where(DB::raw('LOWER(email)'), strtolower($value))
             ->where('id', '!=', $user->id)
             ->first();
 
