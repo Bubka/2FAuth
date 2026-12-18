@@ -33,7 +33,7 @@
                 router.push({ name: 'accounts' })
             }
             else {
-                notify.error({ text: t('notification.email_not_verified') })
+                notify.alert({ text: t('notification.email_not_verified') })
             }
         })
         .catch(error => {

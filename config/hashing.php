@@ -32,7 +32,7 @@ return [
         'rounds' => env('BCRYPT_ROUNDS', 10),
         'verify' => true,
         // 'verify' => env('HASH_VERIFY', true),
-        // 'limit' => env('BCRYPT_LIMIT', null),
+        'limit' => env('BCRYPT_LIMIT', 72),
     ],
 
     /*

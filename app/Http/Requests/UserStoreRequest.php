@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Rules\ComplyWithEmailRestrictionPolicy;
+use App\Rules\IsWithinHasherLimit;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UserStoreRequest extends FormRequest
@@ -34,7 +35,7 @@ class UserStoreRequest extends FormRequest
                 'max:191',
                 new ComplyWithEmailRestrictionPolicy,
             ],
-            'password' => 'required|string|min:8|confirmed',
+            'password' => ['required', 'string', 'min:8', 'confirmed', new IsWithinHasherLimit],
         ];
     }
 
