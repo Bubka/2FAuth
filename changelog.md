@@ -1,5 +1,23 @@
 # Change log
 
+## [10.0.0] - 2026-mm-dd
+
+⚠️ This is a massive security release.
+
+You know vulnapocalypse?
+
+### Added
+
+- New admin setting (Admin > Auth > Passwords) to enforce strong passwords (letters, mixed case, numbers and symbols). It only applies to newly set passwords: existing passwords remain valid.
+
+### Removed
+
+-
+
+### Fixed
+
+-
+
 ## [9.1.0] - 2026-11-29
 
 ⚠️ This is a security release

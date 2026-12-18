@@ -104,9 +104,10 @@ class SettingService
     public function forVisitor() : array
     {
         return [
-            'disableRegistration' => $this->settings->get('disableRegistration'),
-            'enableSso'           => $this->settings->get('enableSso'),
-            'useSsoOnly'          => $this->settings->get('useSsoOnly'),
+            'disableRegistration'    => $this->settings->get('disableRegistration'),
+            'enableSso'              => $this->settings->get('enableSso'),
+            'useSsoOnly'             => $this->settings->get('useSsoOnly'),
+            'enforceStrongPasswords' => $this->settings->get('enforceStrongPasswords'),
         ];
     }
 

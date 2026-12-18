@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Rules\IsWithinHasherLimit;
 use App\Services\Auth\BrowserApiTokenBinding;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\JsonResponse;
@@ -42,7 +41,7 @@ class ResetPasswordController extends Controller
     protected function rules()
     {
         return array_merge($this->laravelUiRules(), [
-            'password' => ['required', 'confirmed', Rules\Password::defaults(), new IsWithinHasherLimit],
+            'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
     }
 

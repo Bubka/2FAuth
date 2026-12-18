@@ -4,11 +4,13 @@ namespace App\Providers;
 
 use App\Facades\Settings;
 use App\Models\User;
+use App\Rules\IsWithinHasherLimit;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 use Laravel\Passport\Console\ClientCommand;
 use Laravel\Passport\Console\InstallCommand;
 use Laravel\Passport\Console\KeysCommand;
@@ -46,6 +48,14 @@ class AppServiceProvider extends ServiceProvider
             $fallbackLocale = config('app.fallback_locale');
 
             return $locale === $fallbackLocale ? null : trans($key, $replace, $fallbackLocale);
+        });
+
+        Password::defaults(function () {
+            $rule = Password::min(8)->rules([new IsWithinHasherLimit]);
+
+            return Settings::get('enforceStrongPasswords')
+                ? $rule->letters()->mixedCase()->numbers()->symbols()
+                : $rule;
         });
 
         Passport::$clientUuids = false;

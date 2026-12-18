@@ -1,10 +1,12 @@
 <script setup>
     import Form from '@/components/formElements/Form'
+    import { useAppSettingsStore } from '@/stores/appSettings'
     import { useNotify } from '@2fauth/ui'
     import { useErrorHandler } from '@2fauth/stores'
 
     const errorHandler = useErrorHandler()
     const notify = useNotify()
+    const appSettings = useAppSettingsStore()
     const router = useRouter()
     const route = useRoute()
     
@@ -50,7 +52,7 @@
             <FormWrapper title="heading.new_password">
                 <form @submit.prevent="resetPassword" @keydown="form.onKeydown($event)">
                     <FormField v-model="form.email" :isDisabled="true" fieldName="email" :errorMessage="form.errors.get('email')" label="field.email" autofocus />
-                    <FormPasswordField v-model="form.password" fieldName="password" :errorMessage="form.errors.get('password')" autocomplete="new-password" :showRules="true" label="field.new_password" />
+                    <FormPasswordField v-model="form.password" fieldName="password" :errorMessage="form.errors.get('password')" autocomplete="new-password" :showRules="true" :enforceRules="appSettings.enforceStrongPasswords" label="field.new_password" />
                     <FormFieldError v-if="form.errors.get('token') != undefined" :error="form.errors.get('token')" :field="form.token" />
                     <FormButtons
                         v-if="isPending"

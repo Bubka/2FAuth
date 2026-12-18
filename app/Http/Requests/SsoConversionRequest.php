@@ -3,8 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Rules\ComplyWithEmailRestrictionPolicy;
-use App\Rules\IsWithinHasherLimit;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 class SsoConversionRequest extends FormRequest
 {
@@ -35,7 +35,7 @@ class SsoConversionRequest extends FormRequest
                 'max:191',
                 new ComplyWithEmailRestrictionPolicy,
             ],
-            'password'      => ['required', 'confirmed', 'string', 'min:8', new IsWithinHasherLimit],
+            'password'      => ['required', 'confirmed', Password::defaults()],
         ];
     }
 }

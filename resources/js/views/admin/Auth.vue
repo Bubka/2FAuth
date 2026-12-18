@@ -95,7 +95,10 @@
         <template #content>
             <FormWrapper>
                 <form>
-                    <h4 class="title is-4">{{ $t('heading.single_sign_on') }}</h4>
+                    <h4 class="title is-4">{{ $t('heading.passwords') }}</h4>
+                    <!-- enforce strong passwords -->
+                    <FormCheckbox v-model="appSettings.enforceStrongPasswords" @update:model-value="val => saveSetting('enforceStrongPasswords', val)" fieldName="enforceStrongPasswords" label="field.enforce_strong_passwords" help="field.enforce_strong_passwords.help" />
+                    <h4 class="title is-4 pt-4">{{ $t('heading.single_sign_on') }}</h4>
                     <!-- enable SSO -->
                     <FormCheckbox v-model="appSettings.enableSso" @update:model-value="val => saveEnableSso(val)" fieldName="enableSso" label="field.enable_sso" help="field.enable_sso.help" />
                         <!-- use SSO only -->

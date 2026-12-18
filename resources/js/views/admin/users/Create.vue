@@ -1,10 +1,12 @@
 <script setup>
     import Form from '@/components/formElements/Form'
+    import { useAppSettingsStore } from '@/stores/appSettings'
     import { useNotify } from '@2fauth/ui'
     import { useI18n } from 'vue-i18n'
 
     const { t } = useI18n()
     const notify = useNotify()
+    const appSettings = useAppSettingsStore()
     const router = useRouter()
     
     const registerForm = reactive(new Form({
@@ -36,7 +38,7 @@
                 <form @submit.prevent="createUser" @keydown="registerForm.onKeydown($event)">
                     <FormField v-model="registerForm.name" fieldName="name" :errorMessage="registerForm.errors.get('name')" inputType="text" label="field.name" autocomplete="username" :maxLength="255" autofocus />
                     <FormField v-model="registerForm.email" fieldName="email" :errorMessage="registerForm.errors.get('email')" inputType="email" label="field.email" autocomplete="email" :maxLength="255" />
-                    <FormPasswordField v-model="registerForm.password" fieldName="password" :errorMessage="registerForm.errors.get('password')" :showRules="true" label="field.password" autocomplete="new-password" />
+                    <FormPasswordField v-model="registerForm.password" fieldName="password" :errorMessage="registerForm.errors.get('password')" :showRules="true" :enforceRules="appSettings.enforceStrongPasswords" label="field.password" autocomplete="new-password" />
                     <FormCheckbox v-model="registerForm.is_admin" :isDanger="true" fieldName="is_admin" label="field.is_admin" help="field.is_admin.help" />
                     <FormButtons :isBusy="registerForm.isBusy" :isDisabled="registerForm.isDisabled" :showCancelButton="true" @cancel="router.push({ name: 'admin.users' })" submitLabel="label.create" submitId="btnCreateUser" />
                 </form>

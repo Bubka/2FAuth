@@ -4,6 +4,7 @@
     import UnverifiedBlock from '@/components/UnverifiedBlock.vue'
     import PendingEmailBlock from '@/components/PendingEmailBlock.vue'
     import { useUserStore } from '@/stores/user'
+    import { useAppSettingsStore } from '@/stores/appSettings'
     import { useNotify, TabBar } from '@2fauth/ui'
     import { useI18n } from 'vue-i18n'
     import { useErrorHandler } from '@2fauth/stores'
@@ -13,6 +14,7 @@
     const { t } = useI18n()
     const $2fauth = inject('2fauth')
     const user = useUserStore()
+    const appSettings = useAppSettingsStore()
     const notify = useNotify()
     const router = useRouter()
     const returnTo = useStorage($2fauth.prefix + 'returnTo', 'accounts')
@@ -183,7 +185,7 @@
                     <input hidden type="text" name="email" :value="formProfile.email" autocomplete="email" />
                     <h4 ref="heading-changePassword" class="title is-4 pt-6">{{ $t('heading.change_password') }}</h4>
                     <fieldset :disabled="$2fauth.config.proxyAuth || user.oauth_provider">
-                        <FormPasswordField v-model="formPassword.password" fieldName="password" :errorMessage="formPassword.errors.get('password')" idSuffix="ForUpdate" autocomplete="new-password" :showRules="true" label="field.new_password" />
+                        <FormPasswordField v-model="formPassword.password" fieldName="password" :errorMessage="formPassword.errors.get('password')" idSuffix="ForUpdate" autocomplete="new-password" :showRules="true" :enforceRules="appSettings.enforceStrongPasswords" label="field.new_password" />
                         <FormPasswordField v-model="formPassword.password_confirmation" :showRules="false" fieldName="password_confirmation" :errorMessage="formPassword.errors.get('password_confirmation')" inputType="password" autocomplete="new-password" label="field.confirm_new_password" />
                         <FormField v-model="formPassword.currentPassword" fieldName="currentPassword" :errorMessage="formPassword.errors.get('currentPassword')" inputType="password" label="field.current_password" autocomplete="current-password" help="field.current_password.help" />
                         <FormButtons :isBusy="formPassword.isBusy" submitId="btnSubmitChangePwd" submitLabel="label.change_password" />

@@ -202,6 +202,7 @@ return [
         'storeIconsInDatabase' => false,
         'enableSharing' => false,
         'enableAllUsersSharingScope' => false,
+        'enforceStrongPasswords' => false,
     ],
 
     /*

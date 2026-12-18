@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests;
 
-use App\Rules\IsWithinHasherLimit;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 
 class UserPatchPwdRequest extends FormRequest
 {
@@ -27,7 +27,7 @@ class UserPatchPwdRequest extends FormRequest
     {
         return [
             'currentPassword' => 'required',
-            'password'        => ['required', 'confirmed', 'string', 'min:8', new IsWithinHasherLimit],
+            'password'        => ['required', 'confirmed', Password::defaults()],
         ];
     }
 }

@@ -1,10 +1,12 @@
 <script setup>
     import Form from '@/components/formElements/Form'
+    import { useAppSettingsStore } from '@/stores/appSettings'
     import { useNotify } from '@2fauth/ui'
     import { useErrorHandler } from '@2fauth/stores'
 
     const errorHandler = useErrorHandler()
     const notify = useNotify()
+    const appSettings = useAppSettingsStore()
     const router = useRouter()
     const route = useRoute()
 
@@ -50,7 +52,7 @@
                 <p v-if="isPending" class="block">{{ $t('message.convert_to_local_account_warning') }}</p>
                 <form @submit.prevent="convert" @keydown="form.onKeydown($event)">
                     <FormField v-model="form.email" :isDisabled="!isPending" fieldName="email" :errorMessage="form.errors.get('email')" label="field.email" autofocus />
-                    <FormPasswordField v-model="form.password" fieldName="password" :errorMessage="form.errors.get('password')" autocomplete="new-password" :showRules="true" label="field.password" />
+                    <FormPasswordField v-model="form.password" fieldName="password" :errorMessage="form.errors.get('password')" autocomplete="new-password" :showRules="true" :enforceRules="appSettings.enforceStrongPasswords" label="field.password" />
                     <FormFieldError v-if="form.errors.get('token') != undefined" :error="form.errors.get('token')" :field="form.token" />
                     <FormButtons
                         v-if="isPending"
