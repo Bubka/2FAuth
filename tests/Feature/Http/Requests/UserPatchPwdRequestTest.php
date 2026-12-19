@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Validator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use Tests\TestCase;
+use Tests\FeatureTestCase;
 
 /**
  * UserPatchPwdRequestTest test class
  */
 #[CoversClass(UserPatchPwdRequest::class)]
-class UserPatchPwdRequestTest extends TestCase
+class UserPatchPwdRequestTest extends FeatureTestCase
 {
     use WithoutMiddleware;
 
