@@ -449,6 +449,43 @@ class LoginTest extends FeatureTestCase
         $this->json('POST', '/user/login', $post)
             ->assertStatus(429);
     }
+
+    #[Test]
+    public function test_login_throttle_cannot_be_bypassed_by_rotating_the_forwarded_ip()
+    {
+        Config::set('2fauth.config.trustedProxies', '*');
+        Config::set('auth.throttle.login', 3);
+        Config::set('auth.throttle.account', 3);
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.200', 'HTTP_X_FORWARDED_FOR' => '198.51.100.' . $i])
+                ->json('POST', '/user/login', ['email' => $this->user->email, 'password' => self::WRONG_PASSWORD])
+                ->assertUnauthorized();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.200', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9'])
+            ->json('POST', '/user/login', ['email' => $this->user->email, 'password' => UserFactory::USER_PASSWORD])
+            ->assertStatus(429);
+    }
+
+    #[Test]
+    public function test_account_throttle_is_disabled_when_set_to_zero()
+    {
+        Config::set('2fauth.config.trustedProxies', '*');
+        Config::set('auth.throttle.login', 3);
+        Config::set('auth.throttle.account', 0);
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.200', 'HTTP_X_FORWARDED_FOR' => '198.51.100.' . $i])
+                ->json('POST', '/user/login', ['email' => $this->user->email, 'password' => self::WRONG_PASSWORD])
+                ->assertUnauthorized();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.200', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9'])
+            ->json('POST', '/user/login', ['email' => $this->user->email, 'password' => UserFactory::USER_PASSWORD])
+            ->assertOk();
+    }
+
     #[Test]
     public function test_inactive_web_session_with_bogus_bearer_header_returns_teapot()
     {

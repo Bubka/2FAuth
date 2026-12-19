@@ -3,7 +3,8 @@
 return [
 
     'throttle' => [
-        'login' => env('LOGIN_THROTTLE', 5),
+        'login'   => env('LOGIN_THROTTLE', 5),
+        'account' => env('LOGIN_ACCOUNT_THROTTLE', 20),
     ],
 
     /*

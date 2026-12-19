@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginController extends Controller
@@ -53,7 +54,7 @@ class LoginController extends Controller
         // If the class is using the ThrottlesLogins trait, we can automatically throttle
         // the login attempts for this application. We'll key this by the username and
         // the IP address of the client making these requests into this application.
-        if ($this->hasTooManyLoginAttempts($request)) {
+        if ($this->hasTooManyLoginAttempts($request) || $this->hasTooManyAccountLoginAttempts($request)) {
             $this->fireLockoutEvent($request);
 
             Log::notice(sprintf(
@@ -73,6 +74,7 @@ class LoginController extends Controller
         // to login and redirect the user back to the login form. Of course, when this
         // user surpasses their maximum number of attempts they will get locked out.
         $this->incrementLoginAttempts($request);
+        $this->incrementAccountLoginAttempts($request);
 
         Log::notice(sprintf(
             'Failed login for %s from %s - Attemp %d/%d (using email+password)',
@@ -111,6 +113,7 @@ class LoginController extends Controller
     protected function sendLoginResponse(Request $request)
     {
         $this->clearLoginAttempts($request);
+        $this->limiter()->clear($this->accountThrottleKey($request));
 
         /**
          * @var User|null
@@ -138,11 +141,39 @@ class LoginController extends Controller
      */
     protected function sendLockoutResponse(Request $request)
     {
-        $seconds = $this->limiter()->availableIn(
-            $this->throttleKey($request)
+        $seconds = max(
+            $this->limiter()->availableIn($this->throttleKey($request)),
+            $this->limiter()->availableIn($this->accountThrottleKey($request))
         );
 
         return response()->json(['message' => Lang::get('message.throttle', ['seconds' => $seconds])], Response::HTTP_TOO_MANY_REQUESTS);
+    }
+
+    /**
+     * Get the throttle key limiting failed logins for an account, whatever the client IP.
+     * It prevents the per-IP throttle from being bypassed with a spoofed client IP.
+     */
+    protected function accountThrottleKey(Request $request) : string
+    {
+        return 'account|' . Str::transliterate(Str::lower((string) $request->input($this->username())));
+    }
+
+    /**
+     * Determine if the account has too many failed login attempts, whatever the client IP.
+     */
+    protected function hasTooManyAccountLoginAttempts(Request $request) : bool
+    {
+        $maxAttempts = (int) config('auth.throttle.account');
+
+        return $maxAttempts > 0 && $this->limiter()->tooManyAttempts($this->accountThrottleKey($request), $maxAttempts);
+    }
+
+    /**
+     * Increment the failed login attempts of the account.
+     */
+    protected function incrementAccountLoginAttempts(Request $request) : void
+    {
+        $this->limiter()->hit($this->accountThrottleKey($request), $this->decayMinutes() * 60);
     }
 
     /**
