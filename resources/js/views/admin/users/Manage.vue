@@ -338,7 +338,7 @@
                         </VueButton>
                     </div>
                     <!-- oauth banner -->
-                    <div v-if="managedUser.info.oauth_provider" class="notification is-dark is-size-7-mobile has-text-centered">
+                    <div v-if="managedUser.info.oauth_provider" class="notification is-dark is-size-7-mobile has-text-centered has-text-warning">
                         {{ $t('message.account_bound_to_x_via_oauth', { provider: managedUser.info.oauth_provider }) }}
                     </div>
                     <!-- external account ID -->
