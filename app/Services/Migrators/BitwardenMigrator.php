@@ -158,6 +158,6 @@ class BitwardenMigrator extends Migrator
         }
 
         // Keys are vault item indexes, with gaps for the skipped items
-        return collect(array_values($twofaccounts));
+        return collect(array_values($twofaccounts)); /* @phpstan-ignore-line */
     }
 }

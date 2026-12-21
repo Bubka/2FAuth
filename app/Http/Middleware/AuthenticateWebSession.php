@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\StaleSessionException;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\SessionGuard;
@@ -23,11 +24,6 @@ use Symfony\Component\HttpFoundation\Response;
 class AuthenticateWebSession extends AuthenticateSession
 {
     /**
-     * Whether the session has just been dropped for a non-XHR request.
-     */
-    private bool $staleSessionDropped = false;
-
-    /**
      * Handle an incoming request.
      *
      * @param  Request  $request
@@ -39,15 +35,9 @@ class AuthenticateWebSession extends AuthenticateSession
             return $next($request);
         }
 
-        $this->staleSessionDropped = false;
-
         try {
             return parent::handle($request, $next);
-        } catch (AuthenticationException $exception) {
-            if (! $this->staleSessionDropped) {
-                throw $exception;
-            }
-
+        } catch (StaleSessionException) {
             return $next($request);
         }
     }
@@ -61,11 +51,17 @@ class AuthenticateWebSession extends AuthenticateSession
      */
     protected function logout($request)
     {
-        $this->staleSessionDropped = ! $request->ajax();
-
         // The browser API token was issued to the dropped session, let the browser forget it
         Cookie::queue(Cookie::forget(Passport::cookie()));
 
-        parent::logout($request);
+        try {
+            parent::logout($request);
+        } catch (AuthenticationException $exception) {
+            if ($request->ajax()) {
+                throw $exception;
+            }
+
+            throw new StaleSessionException($exception->getMessage(), $exception->guards(), $exception->redirectTo($request));
+        }
     }
 }

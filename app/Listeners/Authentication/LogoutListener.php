@@ -41,7 +41,7 @@ class LogoutListener extends AbstractAccessListener
         }
 
         /**
-         * @var User
+         * @var User|null
          */
         $user = $event->user;
 

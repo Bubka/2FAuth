@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\BrowserApiTokenBinding;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -55,7 +56,15 @@ class ResetPasswordController extends Controller
     {
         $request->validate($this->rules(), $this->validationErrorMessages());
 
-        $user = $this->broker()->getUser($this->credentials($request));
+        /**
+         * @var PasswordBroker $broker
+         */
+        $broker = $this->broker();
+
+        /**
+         * @var User|null $user
+         */
+        $user = $broker->getUser($this->credentials($request));
 
         if ($user?->isPasswordUsageForbidden()) {
             Log::notice(sprintf('Password reset rejected for user ID #%s: local password is not allowed for SSO accounts', $user->id));
@@ -75,12 +84,8 @@ class ResetPasswordController extends Controller
     /**
      * Reset the given user's password. The reset link having been received at the
      * address of the account, this address is now known as valid.
-     *
-     * @param  \Illuminate\Contracts\Auth\CanResetPassword  $user
-     * @param  string  $password
-     * @return void
      */
-    protected function resetPassword($user, $password)
+    protected function resetPassword(User $user, string $password) : void
     {
         $this->laravelUiResetPassword($user, $password);
 

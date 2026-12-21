@@ -4,6 +4,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
 
 return new class extends Migration
@@ -23,12 +24,13 @@ return new class extends Migration
         });
 
         foreach (Passport::client()->cursor() as $client) {
+            /** @var Client $client */
             Model::withoutTimestamps(fn () => $client->forceFill([
-                'owner_id' => $client->user_id,
-                'owner_type' => $client->user_id
+                'owner_id' => $client->user_id, /* @phpstan-ignore-line */
+                'owner_type' => $client->user_id /* @phpstan-ignore-line */
                     ? config('auth.providers.'.($client->provider ?: config('auth.guards.api-guard.provider')).'.model')
                     : null,
-                'redirect_uris' => $client->redirect_uris,
+                'redirect_uris' => $client->redirect_uris, /* @phpstan-ignore-line */
                 'grant_types' => ['personal_access', 'refresh_token'],
             ])->save());
         }

@@ -54,7 +54,7 @@ class WebauthnCredentialBroker extends PasswordBroker
                 $user->sendWebauthnRecoveryNotification($token);
             }
 
-            Log::notice(sprintf('Webauthn recovery email sent to user ID #%s', $user->id)); /** @phpstan-ignore-line */
+            Log::notice(sprintf('Webauthn recovery email sent to user ID #%s', $user->id));
 
             return static::RESET_LINK_SENT;
         }, $this->timeboxDuration);

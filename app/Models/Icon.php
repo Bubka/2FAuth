@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\App;
  * App\Models\Icon
  *
  * @property string $name
- * @property string|null $content
+ * @property string|false $content
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read TwoFAccount|null $twofaccount
@@ -74,7 +74,7 @@ class Icon extends Model
      * Get content attribute
      *
      * @param  string  $value
-     * @return string
+     * @return string|false
      */
     public function getContentAttribute($value)
     {

@@ -25,7 +25,7 @@ class WebauthnRecoveryCode extends Model
     use HasFactory;
 
     /**
-     * @var string[]
+     * @var list<string>
      */
     protected $fillable = ['user_id', 'code_hash', 'used_at'];
 
@@ -39,7 +39,7 @@ class WebauthnRecoveryCode extends Model
     ];
 
     /**
-     * @var string[]
+     * @var list<string>
      */
     protected $hidden = ['code_hash'];
 

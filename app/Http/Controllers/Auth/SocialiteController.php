@@ -6,6 +6,7 @@ use App\Facades\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\UserRegistrationService;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as TwoUser;
 
 class SocialiteController extends Controller
 {
@@ -48,6 +50,7 @@ class SocialiteController extends Controller
     public function callback(Request $request, string $driver)
     {
         try {
+            /** @var TwoUser $socialiteUser */
             $socialiteUser = Socialite::driver($driver)->user();
         } catch (\Exception $e) {
             Log::error($e);
@@ -111,7 +114,9 @@ class SocialiteController extends Controller
                     ]);
                 } else {
                     // Must happen first: tokens are indexed by the current email
-                    Password::broker()->deleteToken($user);
+                    /** @var PasswordBroker $broker*/
+                    $broker = Password::broker();
+                    $broker->deleteToken($user);
 
                     $user->email        = $socialiteEmail;
                     $user->name         = $socialiteName;

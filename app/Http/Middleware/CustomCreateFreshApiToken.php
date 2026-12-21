@@ -5,8 +5,8 @@ namespace App\Http\Middleware;
 use App\Services\Auth\BrowserApiTokenCookieFactory;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Laravel\Passport\Http\Middleware\CreateFreshApiToken;
-use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
 class CustomCreateFreshApiToken extends CreateFreshApiToken
 {
@@ -24,9 +24,9 @@ class CustomCreateFreshApiToken extends CreateFreshApiToken
      *
      * The fresh token is bound to the session of the request.
      *
-     * @param  (Closure(Request): (BaseResponse))  $next
+     * @param  (Closure(Request): (Response))  $next
      */
-    public function handle(Request $request, Closure $next, ?string $guard = null) : BaseResponse
+    public function handle(Request $request, Closure $next, ?string $guard = null) : Response
     {
         $this->guard = $guard;
 
