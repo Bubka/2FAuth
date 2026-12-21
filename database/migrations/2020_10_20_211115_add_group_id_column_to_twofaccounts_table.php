@@ -30,13 +30,8 @@ class AddGroupIdColumnToTwofaccountsTable extends Migration
     public function down()
     {
         Schema::table('twofaccounts', function (Blueprint $table) {
-                // cannot drop foreign keys in SQLite:
-                $driver = Schema::connection($this->getConnection())->getConnection()->getDriverName();
-                if ('sqlite' !== $driver) {
-                    $table->dropForeign(['group_id']);
-                }
-            }
-        );
+            $table->dropForeign(['group_id']);
+        });
 
         Schema::table('twofaccounts', function (Blueprint $table) {
             $table->dropColumn('group_id');

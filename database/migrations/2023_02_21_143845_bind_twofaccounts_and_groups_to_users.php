@@ -44,18 +44,12 @@ return new class extends Migration
     public function down()
     {
         Schema::whenTableHasColumn('twofaccounts', 'user_id', function (Blueprint $table) {
-            // cannot drop foreign keys in SQLite:
-            if (DB::getDriverName() !== 'sqlite') {
-                $table->dropForeign(['user_id']);
-            }
+            $table->dropForeign(['user_id']);
             $table->dropColumn('user_id');
         });
 
         Schema::whenTableHasColumn('groups', 'user_id', function (Blueprint $table) {
-            // cannot drop foreign keys in SQLite:
-            if (DB::getDriverName() !== 'sqlite') {
-                $table->dropForeign(['user_id']);
-            }
+            $table->dropForeign(['user_id']);
             $table->dropColumn('user_id');
         });
     }
