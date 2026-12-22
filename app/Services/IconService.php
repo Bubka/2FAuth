@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\FilesystemException;
 use Psr\Http\Message\StreamInterface;
 
 class IconService
@@ -23,15 +24,28 @@ class IconService
     public const array SUPPORTED_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'bmp', 'webp', 'svg'];
 
     /**
-     * Build an icon by fetching the official logo on the internet
+     * Build an icon by fetching the official logo from the preferred icon source,
+     * i.e. an online collection or an uploaded icon pack
      */
     public function buildFromOfficialLogo(?string $service) : ?string
     {
-        $iconCollection = Auth::user()
-            ? Auth::user()->preferences['iconCollection']
-            : config('2fauth.preferences.iconCollection');
+        $preferences = Auth::user()
+            ? Auth::user()->preferences
+            : config('2fauth.preferences');
 
-        return LogoLib::driver($iconCollection)->getIcon($service);
+        $iconPack = Arr::get($preferences, 'iconPack');
+
+        if (Arr::get($preferences, 'iconSource') === 'iconpack' && is_string($iconPack) && $iconPack !== '') {
+            try {
+                return LogoLib::driver('storage')->getIcon($service, $iconPack);
+            } catch (FilesystemException $exception) {
+                Log::notice(sprintf('Cannot read icon pack "%s": %s', $iconPack, $exception->getMessage()));
+
+                return null;
+            }
+        }
+
+        return LogoLib::driver($preferences['iconCollection'])->getIcon($service);
     }
 
     /**
