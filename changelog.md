@@ -1,6 +1,6 @@
 # Change log
 
-## [10.0.0] - 2026-mm-dd
+## [10.0.0] - 2026-12-22
 
 ⚠️ This is an important security release.
 
@@ -56,6 +56,11 @@
 - `MAIL_ENCRYPTION`: Use `MAIL_SCHEME` instead ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#mail_encryption)).
 
 ### Fixed
+
+- [issue #591](https://github.com/Bubka/2FAuth/issues/591) Automatic icon fetching ignores local icon packs in 2FAuth v9.0.3 - [PR #593](https://github.com/Bubka/2FAuth/pull/593) thanks to [@manch1915](https://github.com/manch1915)
+- [PR #588](https://github.com/Bubka/2FAuth/pull/588) Import 2FAS Steam accounts as steamtotp, thanks to [@jayhemnani9910](https://github.com/jayhemnani9910)
+
+#### Security Fixes
 
 - Security advisory GHSA-3vhq-p27c-5wjm : Bcrypt login accepts a matching 72-byte password prefix
 - Security advisory GHSA-5p3g-qhr9-72g9 : Same-mailbox password-reset credential recycling in WebAuthn-only recovery
