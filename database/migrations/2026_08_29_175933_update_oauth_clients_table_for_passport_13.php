@@ -30,7 +30,7 @@ return new class extends Migration
                 'owner_type' => $client->user_id /* @phpstan-ignore-line */
                     ? config('auth.providers.'.($client->provider ?: config('auth.guards.api-guard.provider')).'.model')
                     : null,
-                'redirect_uris' => $client->redirect_uris, /* @phpstan-ignore-line */
+                'redirect_uris' => $client->redirect_uris,
                 'grant_types' => ['personal_access', 'refresh_token'],
             ])->save());
         }
