@@ -2,21 +2,87 @@
 
 ## [10.0.0] - 2026-mm-dd
 
-⚠️ This is a massive security release.
+⚠️ This is an important security release.
 
-You know vulnapocalypse?
+> [!WARNING]
+> Please read the [Upgrading to v10](https://docs.2fauth.app/getting-started/upgrade/upgrading-to-v10/) guide to learn about the changes that require you to take specific actions.
+>
+> Administrators are strongly advised to audit their user accounts for unexpected creations or privilege changes.
+>
+> This version drops PHP 8.4 support.
 
 ### Added
 
 - New admin setting (Admin > Auth > Passwords) to enforce strong passwords (letters, mixed case, numbers and symbols). It only applies to newly set passwords: existing passwords remain valid.
+- Email verification: new users must verify their email address to use all the features of 2FAuth. Until then, they can only access their settings. Existing accounts are considered verified but administrators can reset verification with the `2fauth:reset-email-verification` artisan command. See `ENFORCE_EMAIL_VERIFICATION` bellow. SSO and reverse-proxy users are not concerned.
+- Changing the email address of a user account now requires confirming the new address with a link sent to it.
+- Administrators can edit the email address of regular users (Admin > Users).
+- Administrators can edit the external account ID of non-admin SSO users (Admin > Users).
+- Administrators can issue a link letting an SSO user convert their account into a local account.
+- New artisan commands to help administrators manage accounts:
+  - `2fauth:find-duplicate-emails`
+  - `2fauth:list-sso-users`
+  - `2fauth:set-sso-id`
+  - `2fauth:set-admin-email`
+  - `2fauth:reset-admin-password`
+  - `2fauth:disable-sso`
+  - `2fauth:rename-remote-user`.
+  - `2fauth:reset-email-verification`.
+- Sensitive actions on PAT and passkey (webauthn) are protected behind a password confirmation (applies to users with password only).
+- User accounts protected with passkey (webauthn) can be recovered using recovery codes. Users with registered passkey are urged to generate their recovery codes from the Settings > Webauthn page.
+
+#### New env vars
+
+- `ENFORCE_EMAIL_VERIFICATION`: Whether new accounts must verify their email address before they can use all the features of 2FAuth (default: `true`) ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#enforce_email_verification)).
+- `MAIL_SCHEME`: Scheme used to connect to the mail server with the `smtp` driver. It takes precedence over `MAIL_ENCRYPTION` ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#mail_scheme)).
+- `MAIL_REQUIRE_TLS`: Makes TLS mandatory: the connection is refused if the mail server does not offer STARTTLS ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#mail_require_tls)).
+- `WEBAUTHN_RECOVERY_DELAY`: Time (in hours) a WebAuthn account recovery link sent by email must wait before it can be used. ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#webauthn_recovery_delay)).
+- `WEBAUTHN_RECOVERY_WINDOW`: Time (in hours) the recovery link remains usable once the delay has elapsed (default: `24`) ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#webauthn_recovery_window)).
+- `WEBAUTHN_ORIGINS`: Comma-separated list of additional origins allowed to perform WebAuthn ceremonies, matched exactly ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#webauthn_origins)).
+- `LOGIN_ACCOUNT_THROTTLE`: Number of failed email/password login attempts per minute allowed for a given account before it is locked out, whatever the client IP address (default: `20`) ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#login_account_throttle)).
+- `MIGRATION_MAX_ACCOUNTS`: Maximum number of accounts a single migration resource (Import feature) can contain (default: `1000`). Larger resources are rejected.
+
+### Changed
+
+- Users with an unverified email can no longer receive shares or ownership transfers, and the shares they own are suspended until they verify it.
+- The email address registration restriction can only be enabled when the email verification is enforced.
+- When using an authentication proxy, remote user identifier longer than 191 bytes are now rejected.
+- The Docker image is now built on alpine 3.25 with PHP 8.5.
 
 ### Removed
 
--
+#### Deprecated env vars
+
+- `MAIL_ENCRYPTION`: Use `MAIL_SCHEME` instead ([doc](https://docs.2fauth.app/getting-started/config/env-vars/#mail_encryption)).
 
 ### Fixed
 
--
+- Security advisory GHSA-3vhq-p27c-5wjm : Bcrypt login accepts a matching 72-byte password prefix
+- Security advisory GHSA-5p3g-qhr9-72g9 : Same-mailbox password-reset credential recycling in WebAuthn-only recovery
+- Security advisory GHSA-r3m3-44pq-fw94 : Unbounded Google Auth migration records exhaust PHP request workers
+- Security advisory GHSA-cc6p-3rr7-cgwj : Unauthenticated malformed registration email can exhaust shared application log storage
+- Security advisory GHSA-6v8c-hjp6-w789 : Missing step-up authentication enables persistent WebAuthn enrollment
+- Security advisory GHSA-p2p7-4245-qpq9 : Unauthenticated Login Throttle Bypass via Spoofed X-Forwarded-For
+- Security advisory GHSA-3rhm-qjhx-8c9q : Oversized TOTP Secrets Can Exhaust the API Worker Pool
+- Security advisory GHSA-qm3w-864m-v83c : Passkey login accepts assertions from unconfigured RP-ID child origins
+- Security advisory GHSA-v563-vwr5-jqc5 : Chromium Credentialless CORS Exposes TOTP Seeds in Reverse-Proxy mTLS Deployments
+- Security advisory GHSA-pr6f-w5x2-3qfp : Origin validation covers only the api.v1 routes
+- Security advisory GHSA-2r7q-8cwq-3ggj : Unbounded TOTP period parsing exhausts 2FAuth API workers
+- Security advisory GHSA-339h-4hf7-p2g7 : Password reset leaves existing personal access tokens usable for TOTP secret export
+- Security advisory GHSA-v37m-6rxx-cp7g : Concurrent TOTP ownership transfers can expose a rotated secret
+- Security advisory GHSA-wrfj-fpxm-wjjq : Case-insensitive OIDC subject matching enables victim vault access
+- Security advisory GHSA-c7g2-4x44-4w9r : Missing session invalidation after password change
+- Security advisory GHSA-8jjj-gjq9-wpfg : Unverified OpenID email claim enables account takeover after recovery
+- Security advisory GHSA-wg62-2f3h-h2cr : Malformed UTF-8 labels break all-users account listings
+- Security advisory GHSA-fqwr-7wj5-mgxv : SMTP STARTTLS configuration permits password-reset token exposure
+- Security advisory GHSA-6hv6-m43w-8gp9 : Unbounded SVG materialization during migration
+- Security advisory GHSA-6cgw-2j48-4j7p : Password reset token remains valid after password change
+- Security advisory GHSA-6q3f-79v8-2pgh : Reverse-proxy identity truncation authenticates as another user
+- Security advisory GHSA-g7w5-x584-q3wx : Logout does not revoke the Passport browser API cookie
+- Security advisory GHSA-v353-j2p3-pwcg : SSO-only registration gate accepts a case-variant legacy administrator email
+- Security advisory GHSA-mf66-4jf5-hcf5 : Concurrent SSO callbacks can create multiple administrators during first-user bootstrap
+- Security advisory GHSA-pxqq-qwrj-f7x8 : Password reset creates local credentials for SSO-managed users
+- Security advisory GHSA-f878-5v52-4x36 : Unverified allowlisted registration exposes shared OTPs
 
 ## [9.1.0] - 2026-11-29
 
