@@ -22,11 +22,11 @@ This applies to Debian Buster, but similar instructions should apply for other D
 
     ```bash
     apt-get install -y --no-install-recommends \
-    php8.4 \
-    php8.4-sqlite3 php8.4-mysql \
-    php-xml php8.4-gd php8.4-mbstring \
+    php8.5 \
+    php8.5-sqlite3 php8.5-mysql \
+    php-xml php8.5-gd php8.5-mbstring \
     unzip wget ca-certificates \
-    php8.4-fpm nginx
+    php8.5-fpm nginx
     ```
 
 ## Download the code
@@ -78,7 +78,7 @@ http {
       error_page 404 /index.php;
 
       location ~ \.php$ {
-          fastcgi_pass unix:/var/run/php/php8.4-fpm.sock;
+          fastcgi_pass unix:/var/run/php/php8.5-fpm.sock;
           fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
           include fastcgi_params;
       }
@@ -162,14 +162,14 @@ chmod 500 /usr/local/bin/composer
 
     ```bash
     mkdir -p /run/php /www/data/.composer
-    touch /run/nginx.pid /var/log/php8.4-fpm.log
+    touch /run/nginx.pid /var/log/php8.5-fpm.log
     chown -R www-data \
-      /var/log/php8.4-fpm.log \
+      /var/log/php8.5-fpm.log \
       /run/nginx.pid \
       /run/php \
       /www/data/.composer
     chmod 700 /run/php /www/data/.composer
-    chmod 600 /var/log/php8.4-fpm.log
+    chmod 600 /var/log/php8.5-fpm.log
     ```
 
 ## Change user

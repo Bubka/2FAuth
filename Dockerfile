@@ -1,7 +1,7 @@
 ARG BUILDPLATFORM=linux/amd64
 ARG TARGETPLATFORM
 ARG ALPINE_VERSION=3.24
-ARG PHP_VERSION=8.4-alpine${ALPINE_VERSION}
+ARG PHP_VERSION=8.5-alpine${ALPINE_VERSION}
 ARG COMPOSER_VERSION=2.9
 ARG SUPERVISORD_VERSION=v0.7.3
 
@@ -46,29 +46,29 @@ COPY --from=supervisord --chown=${UID}:${GID} /bin /usr/local/bin/supervisord
 # Install PHP and PHP system dependencies
 RUN apk add --update --no-cache \
     # PHP
-    php84 \
+    php85 \
     # Composer dependencies
-    php84-phar \
+    php85-phar \
     # PHP SQLite, MySQL/MariaDB & Postgres drivers
-    php84-pdo_sqlite php84-sqlite3 php84-pdo_mysql php84-pdo_pgsql php84-pgsql \
+    php85-pdo_sqlite php85-sqlite3 php85-pdo_mysql php85-pdo_pgsql php85-pgsql \
     # PHP extensions
-    php84-xml php84-gd php84-mbstring php84-tokenizer php84-fileinfo php84-bcmath php84-ctype php84-dom php-redis \
+    php85-xml php85-gd php85-mbstring php85-tokenizer php85-fileinfo php85-bcmath php85-ctype php85-dom php-redis \
     # Runtime dependencies
-    php84-session php84-openssl \
+    php85-session php85-openssl \
     # Nginx and PHP FPM to serve over HTTP
-    php84-fpm nginx \
-&& ln -sf /usr/bin/php84 /usr/bin/php
+    php85-fpm nginx \
+&& ln -sf /usr/bin/php85 /usr/bin/php
 
 # PHP FPM configuration
 # Change username and ownership in php-fpm pool config
-RUN sed -i '/user = nobody/d' /etc/php84/php-fpm.d/www.conf && \
-    sed -i '/group = nobody/d' /etc/php84/php-fpm.d/www.conf && \
-    sed -i '/listen.owner/d' /etc/php84/php-fpm.d/www.conf && \
-    sed -i '/listen.group/d' /etc/php84/php-fpm.d/www.conf
+RUN sed -i '/user = nobody/d' /etc/php85/php-fpm.d/www.conf && \
+    sed -i '/group = nobody/d' /etc/php85/php-fpm.d/www.conf && \
+    sed -i '/listen.owner/d' /etc/php85/php-fpm.d/www.conf && \
+    sed -i '/listen.group/d' /etc/php85/php-fpm.d/www.conf
 # Pre-create files with the correct permissions
 RUN mkdir /run/php && \
-    chown ${UID}:${GID} /run/php /var/log/php84 && \
-    chmod 700 /run/php /var/log/php84
+    chown ${UID}:${GID} /run/php /var/log/php85 && \
+    chmod 700 /run/php /var/log/php85
 
 # NGINX
 # Clean up

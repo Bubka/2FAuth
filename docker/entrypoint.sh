@@ -39,7 +39,7 @@ echo "Running version ${VERSION} commit ${COMMIT} built on ${CREATED}"
 
 # Show versions
 echo "supervisord version: $(supervisord version)"
-php-fpm84 -v | head -n 1
+php-fpm85 -v | head -n 1
 nginx -v
 
 # Initialize env vars that might be stored in a file
