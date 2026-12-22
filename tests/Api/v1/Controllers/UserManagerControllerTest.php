@@ -1015,6 +1015,8 @@ class UserManagerControllerTest extends FeatureTestCase
     #[Test]
     public function test_store_returns_UserManagerResource_of_created_user() : void
     {
+        $this->freezeTime();
+
         $path                                    = '/api/v1/users';
         $userDefinition                          = (new UserFactory)->definition();
         $userDefinition['password_confirmation'] = $userDefinition['password'];
@@ -1033,6 +1035,8 @@ class UserManagerControllerTest extends FeatureTestCase
     #[Test]
     public function test_store_returns_UserManagerResource_of_created_admin() : void
     {
+        $this->freezeTime();
+
         $path                                    = '/api/v1/users';
         $userDefinition                          = (new UserFactory)->definition();
         $userDefinition['is_admin']              = true;
