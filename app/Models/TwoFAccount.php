@@ -667,6 +667,7 @@ class TwoFAccount extends Model
         }
 
         $sanitizedUri = $this->sanitizeUri($uri);
+        $sanitizedUri = $this->backfillMissingAccount($sanitizedUri);
 
         // First we instanciate the OTP generator
         try {
@@ -718,6 +719,50 @@ class TwoFAccount extends Model
         $uri = str_replace('#', '%23', $uri);
 
         return $uri;
+    }
+
+    /**
+     * Promote the issuer to the label when an otpauth URI carries a service but no account name.
+     *
+     * The otphp parser rejects a URI whose label (the account part) is empty, so a URI like
+     * otpauth://totp/Service:?issuer=Service used by some exporters (e.g. Ente Auth) fails to
+     * import even though the service is known. In that case we reuse the issuer as the label so
+     * the account is imported, which matches how otpauth://totp/Service?issuer=Service behaves.
+     * A URI that has neither an account nor an issuer is left untouched and still gets rejected.
+     *
+     * @see https://github.com/Bubka/2FAuth/issues/590
+     */
+    private function backfillMissingAccount(string $uri) : string
+    {
+        $parts = parse_url($uri);
+
+        if ($parts === false || ! isset($parts['scheme'], $parts['host'])) {
+            return $uri;
+        }
+
+        $label           = isset($parts['path']) ? rawurldecode(ltrim($parts['path'], '/')) : '';
+        $colonPosition   = strpos($label, ':');
+        $issuerFromLabel = $colonPosition === false ? '' : substr($label, 0, $colonPosition);
+        $account         = $colonPosition === false ? $label : substr($label, $colonPosition + 1);
+
+        if (trim($account) !== '') {
+            return $uri;
+        }
+
+        $issuer = $issuerFromLabel;
+
+        if ($issuer === '' && isset($parts['query'])) {
+            parse_str($parts['query'], $queryParameters);
+            $issuer = isset($queryParameters['issuer']) ? (string) $queryParameters['issuer'] : '';
+        }
+
+        if (trim($issuer) === '') {
+            return $uri;
+        }
+
+        $query = isset($parts['query']) ? '?' . $parts['query'] : '';
+
+        return $parts['scheme'] . '://' . $parts['host'] . '/' . rawurlencode($issuer) . $query;
     }
 
     /**
