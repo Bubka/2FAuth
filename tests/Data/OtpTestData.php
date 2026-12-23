@@ -94,6 +94,12 @@ class OtpTestData
 
     const INVALID_OTPAUTH_URI = 'otpauth://Xotp/' . self::ACCOUNT . '?secret=' . self::SECRET;
 
+    // Label holds the issuer but an empty account (seen in Ente Auth plain text exports), see issue #590
+    const TOTP_URI_EMPTY_ACCOUNT_WITH_ISSUER_IN_LABEL = 'otpauth://totp/' . self::SERVICE . ':?secret=' . self::SECRET . '&issuer=' . self::SERVICE;
+
+    // Empty label but the issuer is provided as a query parameter
+    const TOTP_URI_EMPTY_LABEL_WITH_ISSUER_QUERY = 'otpauth://totp/?secret=' . self::SECRET . '&issuer=' . self::SERVICE;
+
     const INVALID_OTPAUTH_URI_MISMATCHING_ISSUER = 'otpauth://totp/' . self::MICROSOFT . ':' . self::ACCOUNT . '?secret=' . self::SECRET . '&issuer=' . self::SERVICE;
 
     const STEAM_TOTP_URI = 'otpauth://totp/' . self::STEAM . ':' . self::ACCOUNT . '?secret=' . self::STEAM_SECRET . '&issuer=' . self::STEAM . '&digits=' . self::DIGITS_STEAM . '&period=30&algorithm=' . self::ALGORITHM_DEFAULT;

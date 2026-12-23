@@ -464,6 +464,31 @@ class TwoFAccountModelTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_fill_with_uri_with_empty_account_in_label_uses_issuer_as_account()
+    {
+        $twofaccount = new TwoFAccount;
+        $twofaccount->fillWithURI(OtpTestData::TOTP_URI_EMPTY_ACCOUNT_WITH_ISSUER_IN_LABEL);
+
+        $this->assertEquals('totp', $twofaccount->otp_type);
+        $this->assertEquals(OtpTestData::TOTP_URI_EMPTY_ACCOUNT_WITH_ISSUER_IN_LABEL, $twofaccount->legacy_uri);
+        $this->assertEquals(OtpTestData::SERVICE, $twofaccount->service);
+        $this->assertEquals(OtpTestData::SERVICE, $twofaccount->account);
+        $this->assertEquals(OtpTestData::SECRET, $twofaccount->secret);
+    }
+
+    #[Test]
+    public function test_fill_with_uri_with_empty_label_and_issuer_query_uses_issuer_as_account()
+    {
+        $twofaccount = new TwoFAccount;
+        $twofaccount->fillWithURI(OtpTestData::TOTP_URI_EMPTY_LABEL_WITH_ISSUER_QUERY);
+
+        $this->assertEquals('totp', $twofaccount->otp_type);
+        $this->assertEquals(OtpTestData::SERVICE, $twofaccount->service);
+        $this->assertEquals(OtpTestData::SERVICE, $twofaccount->account);
+        $this->assertEquals(OtpTestData::SECRET, $twofaccount->secret);
+    }
+
+    #[Test]
     public function test_fill_with_getofficialicons_on_fetches_icon_using_icons_facade()
     {
         $this->user['preferences->getOfficialIcons'] = true;
