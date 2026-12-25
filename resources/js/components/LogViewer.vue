@@ -107,6 +107,9 @@
     function getLogs() {
         isFetching.value = true
         let limit = props.lastOnly ? 4 : false
+        const requestedPeriod = period.value
+        // The period may have been changed again before the response arrives
+        const isOutdated = () => requestedPeriod !== period.value
         let fetchPromise
 
         if (props.logType === 'auth') {
@@ -116,6 +119,8 @@
         }
 
         fetchPromise.then(response => {
+            if (isOutdated()) return
+
             logs.value = response.data
 
             if (logs.value.length > 3 && props.lastOnly) {
@@ -126,10 +131,10 @@
             orderIsDesc.value == true ? sortDesc() : sortAsc()
         })
         .catch(error => {
-            errorHandler.show(error)
+            if (! isOutdated()) errorHandler.show(error)
         })
         .finally(() => {
-            isFetching.value = false
+            if (! isOutdated()) isFetching.value = false
         })
     }
 </script>
