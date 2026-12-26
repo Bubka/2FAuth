@@ -33,7 +33,7 @@ class TwoFAccountExportResource extends JsonResource
     {
         return $request->has('otpauth') && $request->boolean('otpauth')
             ? [
-                'uri' => urldecode($this->getURI()),
+                'uri' => $this->getURI(),
             ]
             : [
                 'otp_type'   => $this->otp_type,

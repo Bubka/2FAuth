@@ -2976,6 +2976,49 @@ class TwoFAccountControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function test_export_returns_plain_text_with_otpauth_uris_preserving_special_characters()
+    {
+        $serviceWithAmpersand = TwoFAccount::factory()->for($this->user)->create(array_merge(
+            self::JSON_FRAGMENTS_FOR_DEFAULT_TOTP,
+            [
+                'service' => 'AT&T',
+                'account' => OtpTestData::ACCOUNT,
+            ]
+        ));
+        $accountWithPlus = TwoFAccount::factory()->for($this->user)->create(array_merge(
+            self::JSON_FRAGMENTS_FOR_DEFAULT_TOTP,
+            [
+                'service' => 'service',
+                'account' => 'user+tag@example.com',
+            ]
+        ));
+        $accountWithQuestionMark = TwoFAccount::factory()->for($this->user)->create(array_merge(
+            self::JSON_FRAGMENTS_FOR_DEFAULT_TOTP,
+            [
+                'service' => 'service',
+                'account' => 'user?x@example.com',
+            ]
+        ));
+
+        $response = $this->actingAs($this->user, 'api-guard')
+            ->json('GET', '/api/v1/twofaccounts/export?ids=' . $serviceWithAmpersand->id . ',' . $accountWithPlus->id . ',' . $accountWithQuestionMark->id . '&otpauth=1')
+            ->assertOk()
+            ->assertJsonStructure(self::VALID_EXPORT_AS_URIS_STRUTURE)
+            ->assertJsonFragment(['uri' => $serviceWithAmpersand->getURI()])
+            ->assertJsonFragment(['uri' => $accountWithPlus->getURI()])
+            ->assertJsonFragment(['uri' => $accountWithQuestionMark->getURI()]);
+
+        $reimported = collect($response->json('data'))
+            ->map(fn ($item) => (new TwoFAccount)->fillWithURI($item['uri'], false, true))
+            ->map(fn (TwoFAccount $twofaccount) => [$twofaccount->service, $twofaccount->account])
+            ->all();
+
+        $this->assertContains(['AT&T', OtpTestData::ACCOUNT], $reimported);
+        $this->assertContains(['service', 'user+tag@example.com'], $reimported);
+        $this->assertContains(['service', 'user?x@example.com'], $reimported);
+    }
+
+    #[Test]
     public function test_export_returns_json_migration_resource_when_otpauth_param_is_off()
     {
         $this->twofaccountA = TwoFAccount::factory()->for($this->user)->create(self::JSON_FRAGMENTS_FOR_DEFAULT_TOTP);
